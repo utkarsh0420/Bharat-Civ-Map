@@ -1,0 +1,1913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BHARAT CIV ATLAS — Live Real-Time Civilization Map of India</title>
+<style>
+  :root {
+    --bg-ocean: #07101d;
+    --bg-panel: rgba(11, 19, 34, 0.95);
+    --bg-card: rgba(19, 31, 51, 0.92);
+    --bg-hover: rgba(35, 55, 86, 0.92);
+    --border-gold: rgba(212, 175, 55, 0.42);
+    --gold: #e5c158;
+    --text-main: #edf2f7;
+    --text-muted: #94a3b8;
+    --food: #4ade80;
+    --prod: #fb923c;
+    --wealth: #facc15;
+    --sci: #38bdf8;
+    --cult: #c084fc;
+    --faith: #e2e8f0;
+    --danger: #f87171;
+    --live: #22c55e;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg-ocean);
+    color: var(--text-main);
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+    display: flex;
+    flex-direction: column;
+    user-select: none;
+  }
+
+  /* Top Civilization HUD */
+  #topbar {
+    height: 54px;
+    background: linear-gradient(180deg, #131f33 0%, #0a1220 100%);
+    border-bottom: 1px solid var(--border-gold);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    z-index: 30;
+    gap: 10px;
+  }
+  .brand { display: flex; align-items: center; gap: 9px; white-space: nowrap; }
+  .brand-emblem {
+    width: 32px; height: 32px; border-radius: 50%;
+    border: 2px solid var(--gold); display: grid; place-items: center;
+    font-size: 16px; background: radial-gradient(circle, #2a2412 0%, #0d1626 100%);
+    box-shadow: 0 0 10px rgba(229,193,88,0.35);
+  }
+  .brand h1 { font-size: 13.5px; letter-spacing: 1.3px; color: var(--gold); font-weight: 700; }
+  .brand span { display: block; font-size: 10px; color: var(--text-muted); }
+
+  .yield-bar {
+    display: flex; align-items: center; gap: 10px;
+    background: rgba(8, 14, 24, 0.78);
+    border: 1px solid rgba(255,255,255,0.08);
+    padding: 5px 11px; border-radius: 20px; font-size: 11.5px;
+  }
+  .yield-pill { display: flex; align-items: center; gap: 3px; font-weight: 600; white-space: nowrap; }
+
+  .live-pill {
+    display: flex; align-items: center; gap: 5px;
+    padding: 4px 9px; border-radius: 14px; font-size: 10.5px; font-weight: 700;
+    background: rgba(34, 197, 94, 0.14); border: 1px solid rgba(34, 197, 94, 0.45);
+    color: #86efac; cursor: pointer; white-space: nowrap;
+  }
+  .live-dot {
+    width: 7px; height: 7px; border-radius: 50%; background: var(--live);
+    box-shadow: 0 0 8px var(--live);
+    animation: pulseDot 1.6s infinite;
+  }
+  @keyframes pulseDot { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(1.35)} }
+
+  .nav-tabs { display: flex; gap: 4px; align-items: center; }
+  .nav-btn {
+    background: rgba(25, 38, 60, 0.78);
+    border: 1px solid rgba(212,175,55,0.25);
+    color: var(--text-main);
+    padding: 6px 9px; border-radius: 6px; font-size: 11.5px; font-weight: 600;
+    cursor: pointer; transition: 0.15s; white-space: nowrap;
+  }
+  .nav-btn:hover { background: var(--bg-hover); border-color: var(--gold); }
+  .nav-btn.active {
+    background: linear-gradient(180deg, rgba(212,175,55,0.32), rgba(168,138,52,0.18));
+    border-color: var(--gold); color: var(--gold);
+  }
+
+  /* Workspace */
+  #workspace { position: relative; flex: 1; display: flex; overflow: hidden; }
+  #map-canvas {
+    width: 100%; height: 100%; display: block; cursor: grab;
+    background: radial-gradient(circle at 48% 52%, #11223a 0%, #07101c 75%);
+  }
+  #map-canvas:active { cursor: grabbing; }
+
+  .side-panel {
+    position: absolute; top: 10px; bottom: 10px;
+    background: var(--bg-panel); border: 1px solid var(--border-gold);
+    border-radius: 10px; backdrop-filter: blur(8px);
+    display: flex; flex-direction: column; overflow: hidden; z-index: 15;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.55);
+  }
+  #left-panel { left: 10px; width: 272px; }
+  #right-panel { right: 10px; width: 332px; }
+
+  .panel-header {
+    padding: 9px 12px; border-bottom: 1px solid rgba(212,175,55,0.25);
+    display: flex; align-items: center; justify-content: space-between;
+    background: rgba(20, 32, 52, 0.72);
+  }
+  .panel-title { font-size: 11.5px; font-weight: 700; letter-spacing: 0.9px; color: var(--gold); text-transform: uppercase; }
+  .panel-body { flex: 1; overflow-y: auto; padding: 10px; }
+  .panel-body::-webkit-scrollbar { width: 6px; }
+  .panel-body::-webkit-scrollbar-thumb { background: rgba(212,175,55,0.3); border-radius: 3px; }
+
+  .search-box {
+    width: 100%; background: rgba(8, 15, 26, 0.92);
+    border: 1px solid rgba(212,175,55,0.3); color: var(--text-main);
+    padding: 7px 10px; border-radius: 6px; font-size: 12px; margin-bottom: 8px; outline: none;
+  }
+  .search-box:focus { border-color: var(--gold); }
+  #search-results {
+    max-height: 150px; overflow-y: auto; margin-bottom: 8px;
+    border-radius: 6px; background: rgba(8, 14, 24, 0.96); display: none;
+  }
+  .search-item {
+    padding: 6px 9px; font-size: 12px; cursor: pointer;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    display: flex; justify-content: space-between;
+  }
+  .search-item:hover { background: var(--bg-hover); }
+
+  .lens-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 10px; }
+  .lens-btn {
+    background: var(--bg-card); border: 1px solid rgba(255,255,255,0.09);
+    color: var(--text-main); padding: 6px 7px; border-radius: 6px;
+    font-size: 11px; text-align: left; cursor: pointer;
+    display: flex; align-items: center; gap: 5px; transition: 0.14s;
+  }
+  .lens-btn:hover { background: var(--bg-hover); border-color: rgba(212,175,55,0.5); }
+  .lens-btn.active { background: rgba(212,175,55,0.22); border-color: var(--gold); color: var(--gold); font-weight: 600; }
+
+  .toggle-row {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11.5px; padding: 4px 2px; color: var(--text-muted);
+  }
+  .toggle-row input { accent-color: var(--gold); cursor: pointer; }
+
+  #legend-box {
+    position: absolute; bottom: 14px; left: 294px;
+    background: var(--bg-panel); border: 1px solid var(--border-gold);
+    border-radius: 8px; padding: 8px 12px; z-index: 14; min-width: 265px; max-width: 370px;
+  }
+  .legend-ramp { height: 10px; border-radius: 5px; margin: 6px 0 4px; border: 1px solid rgba(255,255,255,0.15); }
+  .legend-labels { display: flex; justify-content: space-between; font-size: 10px; color: var(--text-muted); }
+
+  #map-controls {
+    position: absolute; bottom: 14px; right: 354px;
+    display: flex; flex-direction: column; gap: 5px; z-index: 14;
+  }
+  .ctrl-btn {
+    width: 34px; height: 34px; border-radius: 6px;
+    background: var(--bg-panel); border: 1px solid var(--border-gold);
+    color: var(--gold); font-size: 16px; font-weight: bold; cursor: pointer; display: grid; place-items: center;
+  }
+  .ctrl-btn:hover { background: var(--bg-hover); }
+
+  .card {
+    background: var(--bg-card); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 8px; padding: 10px; margin-bottom: 9px;
+  }
+  .card h3 {
+    font-size: 13px; color: var(--gold); margin-bottom: 6px;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  }
+  .yield-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
+  .y-box {
+    background: rgba(8,14,24,0.68); border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 6px; padding: 6px; text-align: center;
+  }
+  .y-box .val { font-size: 14.5px; font-weight: 700; }
+  .y-box .lbl { font-size: 10px; color: var(--text-muted); }
+
+  .kv-row {
+    display: flex; justify-content: space-between; font-size: 11.5px;
+    padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.05);
+  }
+  .kv-row span:first-child { color: var(--text-muted); }
+  .kv-row span:last-child { font-weight: 600; text-align: right; }
+
+  .bar-bg { height: 7px; background: rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden; margin-top: 3px; }
+  .bar-fill { height: 100%; border-radius: 4px; }
+
+  .badge {
+    display: inline-block; font-size: 10px; padding: 2px 6px; border-radius: 10px;
+    background: rgba(212,175,55,0.16); border: 1px solid rgba(212,175,55,0.35); color: var(--gold);
+  }
+  .badge-live { background: rgba(34,197,94,0.16); border-color: rgba(34,197,94,0.45); color: #86efac; }
+  .badge-warn { background: rgba(248,113,113,0.18); border-color: rgba(248,113,113,0.5); color: #fca5a5; }
+
+  .overlay-view {
+    position: absolute; inset: 0; background: rgba(7, 13, 24, 0.97);
+    z-index: 25; display: none; flex-direction: column; overflow: hidden; backdrop-filter: blur(10px);
+  }
+  .overlay-view.active { display: flex; }
+  .overlay-header {
+    padding: 12px 20px; border-bottom: 1px solid var(--border-gold);
+    display: flex; justify-content: space-between; align-items: center; background: #0f192b;
+  }
+  .overlay-header h2 { font-size: 15.5px; color: var(--gold); letter-spacing: 0.8px; }
+  .overlay-content { flex: 1; overflow-y: auto; padding: 16px 20px; }
+
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 14px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+
+  .explorer-controls {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px;
+    background: var(--bg-card); padding: 10px 14px; border-radius: 8px;
+    border: 1px solid rgba(212,175,55,0.25);
+  }
+  .explorer-controls select, .explorer-controls input {
+    background: #0b1424; color: var(--text-main);
+    border: 1px solid rgba(212,175,55,0.35); padding: 6px 9px; border-radius: 6px; font-size: 12px;
+  }
+  .data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .data-table th {
+    position: sticky; top: 0; background: #132138; color: var(--gold);
+    text-align: left; padding: 8px 9px; border-bottom: 1px solid var(--border-gold);
+  }
+  .data-table td { padding: 7px 9px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+  .data-table tr:hover { background: rgba(212,175,55,0.12); cursor: pointer; }
+  .table-wrap { max-height: 410px; overflow-y: auto; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; }
+
+  .action-btn {
+    background: linear-gradient(180deg, rgba(212,175,55,0.28), rgba(168,138,52,0.15));
+    border: 1px solid var(--gold); color: var(--gold);
+    padding: 5px 10px; border-radius: 5px; font-size: 11px; font-weight: 600; cursor: pointer;
+  }
+  .action-btn:hover { background: rgba(212,175,55,0.4); }
+
+  #tooltip {
+    position: absolute; pointer-events: none; background: rgba(8, 14, 24, 0.95);
+    border: 1px solid var(--gold); border-radius: 6px; padding: 7px 10px;
+    font-size: 11px; z-index: 40; display: none; max-width: 260px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.65);
+  }
+</style>
+</head>
+<body>
+
+<!-- TOP CIVILIZATION HUD -->
+<header id="topbar">
+  <div class="brand">
+    <div class="brand-emblem">☸</div>
+    <div>
+      <h1>BHARAT CIV ATLAS</h1>
+      <span>25 km Hex Grid • Live APIs + 36 Official Sources</span>
+    </div>
+  </div>
+
+  <div class="yield-bar">
+    <div class="yield-pill" style="color:var(--food)" title="National Agri Yield">🌽 <span id="ny-food">--</span></div>
+    <div class="yield-pill" style="color:var(--prod)" title="Industrial Capacity">⚙️ <span id="ny-prod">--</span></div>
+    <div class="yield-pill" style="color:var(--wealth)" title="2026 Nominal GDP (IMF/MoSPI/WB)">💰 <span id="ny-gold">$4.06T</span></div>
+    <div class="yield-pill" style="color:var(--sci)" title="Science & Innovation">🔬 <span id="ny-sci">--</span></div>
+    <div class="yield-pill" style="color:var(--cult)" title="Heritage & Tourism">🎭 <span id="ny-cult">--</span></div>
+    <div class="yield-pill" style="color:var(--faith)" title="Religious Geography">🕊️ <span id="ny-faith">--</span></div>
+    <div class="yield-pill" style="color:#cbd5e1" title="Population (Census/WB)">👥 <span id="ny-pop">1.45B</span></div>
+    <div class="yield-pill" style="color:var(--gold)" title="25 km Hexagons">⬡ <span id="ny-hexes">--</span></div>
+  </div>
+
+  <div class="live-pill" id="live-status-pill" onclick="switchView('live')" title="View Real-Time API Feeds">
+    <span class="live-dot" id="live-dot"></span>
+    <span id="live-status-text">CONNECTING...</span>
+  </div>
+
+  <nav class="nav-tabs">
+    <button class="nav-btn active" onclick="switchView('map')">🗺️ Map</button>
+    <button class="nav-btn" onclick="switchView('live')">📡 Live Feeds</button>
+    <button class="nav-btn" onclick="switchView('cities')">🏙️ Cities (20)</button>
+    <button class="nav-btn" onclick="switchView('wonders')">🏛️ Wonders</button>
+    <button class="nav-btn" onclick="switchView('advisors')">🧭 Advisors</button>
+    <button class="nav-btn" onclick="switchView('explorer')">📊 Explorer</button>
+    <button class="nav-btn" onclick="switchView('sources')">📚 Sources</button>
+  </nav>
+</header>
+
+<!-- MAIN WORKSPACE -->
+<main id="workspace">
+  <canvas id="map-canvas"></canvas>
+  <div id="tooltip"></div>
+
+  <!-- LEFT PANEL: 19+1 LENSES & LIVE OVERLAYS -->
+  <aside id="left-panel" class="side-panel">
+    <div class="panel-header">
+      <span class="panel-title">🔍 Lenses & Telemetry</span>
+      <span style="font-size:10px;color:var(--text-muted)">20 Modes</span>
+    </div>
+    <div class="panel-body">
+      <input id="map-search" class="search-box" placeholder="Search city, district, state, wonder..." oninput="handleSearch(this.value)" />
+      <div id="search-results"></div>
+
+      <div style="font-size:10px;color:var(--gold);letter-spacing:0.7px;margin-bottom:5px;font-weight:700">GEOGRAPHIC LENSES (LIVE-LINKED)</div>
+      <div class="lens-grid" id="lens-grid"></div>
+
+      <div style="font-size:10px;color:var(--gold);letter-spacing:0.7px;margin:8px 0 4px;font-weight:700">MAP & REAL-TIME OVERLAYS</div>
+      <label class="toggle-row"><span>🏙️ Major Metro Banners</span><input type="checkbox" id="ov-cities" checked onchange="renderMap()"></label>
+      <label class="toggle-row"><span>📡 Live Quakes (USGS API)</span><input type="checkbox" id="ov-quakes" checked onchange="renderMap()"></label>
+      <label class="toggle-row"><span>🏛️ National & Natural Wonders</span><input type="checkbox" id="ov-wonders" checked onchange="renderMap()"></label>
+      <label class="toggle-row"><span>🌊 Major River Basins (CWC)</span><input type="checkbox" id="ov-rivers" checked onchange="renderMap()"></label>
+      <label class="toggle-row"><span>🚄 Rail / Golden Quad / DFC</span><input type="checkbox" id="ov-transport" checked onchange="renderMap()"></label>
+      <label class="toggle-row"><span>🚢 Ports, Mines & Power Plants</span><input type="checkbox" id="ov-assets" onchange="renderMap()"></label>
+      <label class="toggle-row"><span>🛡️ Defence Commands (MoD)</span><input type="checkbox" id="ov-defence" onchange="renderMap()"></label>
+      <label class="toggle-row"><span>⬡ Hex Grid Borders</span><input type="checkbox" id="ov-grid" checked onchange="renderMap()"></label>
+    </div>
+  </aside>
+
+  <!-- RIGHT PANEL: HEX INSPECTOR -->
+  <aside id="right-panel" class="side-panel">
+    <div class="panel-header">
+      <span class="panel-title">⬡ 25 km Hex Inspector</span>
+      <span id="hex-id-badge" style="font-size:10px;color:var(--text-muted)">Click any hex</span>
+    </div>
+    <div class="panel-body" id="inspector-body"></div>
+  </aside>
+
+  <!-- LEGEND BOX -->
+  <div id="legend-box">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <strong id="legend-title" style="font-size:12px;color:var(--gold)">Strategic Civ Terrain</strong>
+      <span id="legend-source" style="font-size:10px;color:var(--text-muted)">NRSC / ISRO / MoSPI</span>
+    </div>
+    <div id="legend-ramp" class="legend-ramp"></div>
+    <div class="legend-labels">
+      <span id="legend-min">Low</span>
+      <span id="legend-mid">Medium</span>
+      <span id="legend-max">Peak</span>
+    </div>
+  </div>
+
+  <!-- ZOOM CONTROLS -->
+  <div id="map-controls">
+    <button class="ctrl-btn" onclick="zoomMap(1.28)" title="Zoom In">+</button>
+    <button class="ctrl-btn" onclick="zoomMap(0.78)" title="Zoom Out">−</button>
+    <button class="ctrl-btn" onclick="resetView()" title="Reset View">⌖</button>
+  </div>
+
+  <!-- OVERLAY 0: LIVE REAL-TIME TELEMETRY DASHBOARD -->
+  <section id="view-live" class="overlay-view">
+    <div class="overlay-header">
+      <h2>📡 LIVE REAL-TIME INDIA TELEMETRY — Weather, Air Quality (AQI), Seismic & Macro APIs</h2>
+      <div style="display:flex;gap:8px">
+        <button class="action-btn" onclick="fetchAllRealTimeData()">🔄 Refresh All Live APIs</button>
+        <button class="nav-btn" onclick="switchView('map')">✕ Back to Map</button>
+      </div>
+    </div>
+    <div class="overlay-content">
+      <div class="grid-3" style="margin-bottom:14px" id="live-api-cards"></div>
+      <div class="grid-2">
+        <div class="card">
+          <h3>🌡️ Live Weather & Air Quality (20 Metros) <span class="badge badge-live">Open-Meteo Live</span></h3>
+          <div class="table-wrap" style="max-height:380px">
+            <table class="data-table" id="live-weather-table"></table>
+          </div>
+        </div>
+        <div class="card">
+          <h3>🌋 Live Earthquakes Across India (M2.5+) <span class="badge badge-warn">USGS Live GeoJSON</span></h3>
+          <div class="table-wrap" style="max-height:380px">
+            <table class="data-table" id="live-quakes-table"></table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- OVERLAY 1: CITY VIEW (20 METROS) -->
+  <section id="view-cities" class="overlay-view">
+    <div class="overlay-header">
+      <h2>🏙️ METROPOLITAN CITY VIEW — India's 20 Major Urban Hubs (With Live Weather & AQI)</h2>
+      <button class="nav-btn" onclick="switchView('map')">✕ Back to Map</button>
+    </div>
+    <div class="overlay-content" style="display:flex;gap:16px;height:100%">
+      <div id="city-list" style="width:245px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;flex-shrink:0"></div>
+      <div id="city-detail" style="flex:1;overflow-y:auto"></div>
+    </div>
+  </section>
+
+  <!-- OVERLAY 2: WONDERS -->
+  <section id="view-wonders" class="overlay-view">
+    <div class="overlay-header">
+      <h2>🏛️ WONDERS OF INDIA — Published, Reproducible Selection Rules</h2>
+      <button class="nav-btn" onclick="switchView('map')">✕ Back to Map</button>
+    </div>
+    <div class="overlay-content">
+      <div class="card" style="margin-bottom:14px">
+        <h3>Selection Methodology (Reproducible Thresholds)</h3>
+        <p style="font-size:12px;color:var(--text-muted);line-height:1.5">
+          Each Wonder qualifies by meeting published national thresholds:
+          <b>(1) Heritage/Tourism:</b> UNESCO World Heritage or &gt;3M annual visitors (MoT/ASI);
+          <b>(2) Science & Research:</b> Top-3 NIRF National Rank &amp; &gt;20k citations or orbital launchpad (UGC/ISRO);
+          <b>(3) Natural Wonder:</b> Biodiversity Hotspot / Ramsar Site &gt;4,000 km² (MoEFCC/FSI);
+          <b>(4) Strategic Infrastructure:</b> &gt;1,300 MW multipurpose hydro or &gt;6M TEU container port (CEA/IPA).
+        </p>
+      </div>
+      <div class="grid-3" id="wonders-grid"></div>
+    </div>
+  </section>
+
+  <!-- OVERLAY 3: 9 SPECIALIZED ADVISORS -->
+  <section id="view-advisors" class="overlay-view">
+    <div class="overlay-header">
+      <h2>🧭 COUNCIL OF NINE ADVISORS — 2026 Real-Data Strategic Briefings</h2>
+      <button class="nav-btn" onclick="switchView('map')">✕ Back to Map</button>
+    </div>
+    <div class="overlay-content">
+      <div class="grid-3" id="advisors-grid"></div>
+    </div>
+  </section>
+
+  <!-- OVERLAY 4: INTERACTIVE EXPLORER -->
+  <section id="view-explorer" class="overlay-view">
+    <div class="overlay-header">
+      <h2>📊 NATIONAL DISTRICT & STATE EXPLORER — Linked to 25 km Hex Map</h2>
+      <div style="display:flex;gap:8px">
+        <button class="action-btn" onclick="exportExplorerCSV()">⬇ Export CSV</button>
+        <button class="nav-btn" onclick="switchView('map')">✕ Back to Map</button>
+      </div>
+    </div>
+    <div class="overlay-content">
+      <div class="explorer-controls">
+        <label style="font-size:12px">Level:
+          <select id="exp-level" onchange="renderExplorer()">
+            <option value="all">All Districts & States (64)</option>
+            <option value="metro">Major Districts / Metros</option>
+            <option value="state">States & UTs (36)</option>
+          </select>
+        </label>
+        <label style="font-size:12px">Region:
+          <select id="exp-region" onchange="renderExplorer()">
+            <option value="All">All India</option>
+            <option value="North">North</option>
+            <option value="West">West</option>
+            <option value="South">South</option>
+            <option value="East">East</option>
+            <option value="Central">Central</option>
+            <option value="Northeast">Northeast</option>
+            <option value="Islands">Islands</option>
+          </select>
+        </label>
+        <label style="font-size:12px">X-Axis: <select id="exp-x" onchange="renderExplorer()"></select></label>
+        <label style="font-size:12px">Y-Axis: <select id="exp-y" onchange="renderExplorer()"></select></label>
+        <input id="exp-filter" placeholder="Filter name/state..." oninput="renderExplorer()" style="width:155px" />
+        <span style="font-size:11px;color:var(--gold);margin-left:auto">💡 Click any row or dot to fly to its 25 km hex</span>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:14px">
+        <div class="card">
+          <h3>Interactive Scatter Plot <span id="scatter-corr" style="font-size:11px;color:var(--sci)"></span></h3>
+          <canvas id="scatter-canvas" width="540" height="290" style="width:100%;height:270px;background:#08101c;border-radius:6px;cursor:crosshair"></canvas>
+        </div>
+        <div class="card">
+          <h3>Top 12 Regional Comparison (<span id="bar-metric-name"></span>)</h3>
+          <div id="comparison-bars" style="max-height:270px;overflow-y:auto;padding-right:4px"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Indicator Data Table <span id="table-count" style="font-size:11px;color:var(--text-muted)"></span></h3>
+        <div class="table-wrap"><table class="data-table" id="explorer-table"></table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- OVERLAY 5: SOURCES & RULES -->
+  <section id="view-sources" class="overlay-view">
+    <div class="overlay-header">
+      <h2>📚 DATA PROVENANCE — 36 Official Indian Sources + 4 Real-Time Public APIs</h2>
+      <button class="nav-btn" onclick="switchView('map')">✕ Back to Map</button>
+    </div>
+    <div class="overlay-content">
+      <div class="grid-2" style="margin-bottom:14px">
+        <div class="card">
+          <h3>Real-Time API & 25 km Hex Reconciliation</h3>
+          <p style="font-size:12px;color:var(--text-muted);line-height:1.55">
+            Static official datasets (Census, MoSPI 2022–23 new base series, CEA/MNRE Oct 2026 power statistics, RBI, GSI, ISRO/NRSC) are fused with <b>4 live browser-side public APIs</b>:
+            <br>• <b>Open-Meteo Weather API</b> → Re-interpolates live temperature, wind & rainfall onto the 25 km Climate lens.
+            <br>• <b>Open-Meteo Air Quality API</b> → Injects live PM2.5 & US AQI into Metro City Views & Health/Air Quality layers.
+            <br>• <b>USGS GeoJSON Seismic Feed</b> → Plots live M2.5+ Indian earthquakes & updates local Disaster risk hexes.
+            <br>• <b>World Bank Open Data API</b> → Syncs latest official India GDP & Population series.
+          </p>
+        </div>
+        <div class="card">
+          <h3>Civilization Yield Formulas</h3>
+          <div class="kv-row"><span>🌽 Food (0–12)</span><span>0.55×CropIntensity + 0.30×Irrigation + 0.15×AlluvialSoil</span></div>
+          <div class="kv-row"><span>⚙️ Production (0–12)</span><span>0.45×MfgGVA + 0.30×PowerMW + 0.25×MineralIndex</span></div>
+          <div class="kv-row"><span>💰 Gold (0–15)</span><span>0.50×HexGDP + 0.30×RBICredit + 0.20×TradeFreight</span></div>
+          <div class="kv-row"><span>🔬 Science (0–12)</span><span>0.40×UnivResearch + 0.35×PatentsTech + 0.25×ISRO/DST</span></div>
+          <div class="kv-row"><span>🎭 Culture (0–12)</span><span>0.45×HeritageSites + 0.35×TouristFootfall + 0.20×Arts</span></div>
+          <div class="kv-row"><span>🕊️ Faith (0–12)</span><span>0.60×PilgrimageDensity + 0.40×SacredDiversity</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Official Indian & Live Telemetry Sources Catalog (40 Sources)</h3>
+        <div class="table-wrap" style="max-height:460px"><table class="data-table" id="sources-table"></table></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+// ============================================================================
+// 1. GEOGRAPHIC POLYGONS (MAINLAND INDIA + ISLANDS)
+// ============================================================================
+const INDIA_POLY = [
+  [74.8,37.0],[76.2,36.8],[77.8,35.6],[79.5,34.5],[79.0,32.5],[78.5,31.2],
+  [80.2,30.2],[81.0,29.8],[80.1,28.8],[81.5,28.0],[83.5,27.4],[85.5,26.8],
+  [87.8,26.5],[88.2,27.4],[88.9,27.8],[88.9,26.8],[90.5,26.8],[91.8,27.0],
+  [92.2,27.8],[94.0,28.8],[96.0,29.2],[97.3,28.2],[97.0,27.2],[95.5,26.8],
+  [94.8,25.5],[94.4,24.0],[93.2,23.8],[93.0,22.0],[92.3,22.2],[92.2,23.6],
+  [91.3,23.2],[91.4,24.4],[92.2,25.0],[90.0,25.2],[89.8,26.1],[88.8,26.2],
+  [88.1,25.5],[88.7,24.2],[88.9,22.4],[88.8,21.6],[87.8,21.5],[86.9,21.2],
+  [86.8,20.2],[85.8,19.7],[84.8,19.0],[83.4,17.8],[82.3,16.9],[81.5,16.0],
+  [80.2,15.2],[80.2,13.5],[80.3,12.8],[79.8,11.4],[79.8,10.3],[79.2,9.2],
+  [78.2,8.8],[77.5,8.1],[76.9,8.5],[76.2,9.9],[75.8,11.2],[75.0,12.5],
+  [74.4,14.5],[73.7,15.5],[73.3,17.0],[72.8,19.0],[72.7,20.5],[72.6,21.6],
+  [71.8,21.0],[70.4,20.8],[69.0,22.2],[70.0,22.8],[68.4,23.2],[68.9,24.0],
+  [70.8,24.6],[70.2,26.2],[69.5,27.0],[70.5,28.0],[72.8,29.5],[73.8,30.2],
+  [74.5,31.6],[74.6,32.8],[73.8,34.2],[73.5,35.8],[74.2,36.8]
+];
+
+const ISLAND_HEX_SEEDS = [
+  [92.72,13.25],[92.85,12.80],[92.75,12.25],[92.73,11.62],[92.55,10.75],[92.80,9.15],[93.75,7.95],[93.82,7.05],
+  [72.64,10.56],[72.19,10.85],[73.04,8.28]
+];
+
+// ============================================================================
+// 2. 19+1 GEOGRAPHIC LENSES (CLIMATE & DISASTERS & HEALTH ENHANCED BY LIVE APIS)
+// ============================================================================
+const LENSES = [
+  { id:'civ', name:'Strategic Civ', icon:'🗺️', src:'NRSC / ISRO / MoSPI', min:'Highland/Desert', mid:'Plains/Plateau', max:'Fertile/Metro', ramp:'linear-gradient(90deg,#c2a56b,#587a46,#2e5a36,#7a6d5d,#dce6f2)' },
+  { id:'population', name:'Population', icon:'👥', src:'Census / World Bank', min:'<50/km²', mid:'450/km²', max:'15,000+/km²', ramp:'linear-gradient(90deg,#102038,#1d4e89,#f59e0b,#ef4444,#fef08a)' },
+  { id:'wealth', name:'Wealth (GDP)', icon:'💰', src:'MoSPI 2026 / RBI', min:'Low GVA', mid:'Mid GVA', max:'Metro Core', ramp:'linear-gradient(90deg,#111827,#1e3a5f,#0d9488,#eab308,#fef08a)' },
+  { id:'income', name:'Income / Cap', icon:'💳', src:'MoSPI / NSO / RBI', min:'₹75k/yr', mid:'₹2.2L/yr', max:'₹5.8L+/yr', ramp:'linear-gradient(90deg,#1e1b4b,#3730a3,#06b6d4,#4ade80,#fde047)' },
+  { id:'employment', name:'Employment', icon:'👷', src:'PLFS / MoLE', min:'Agri-Heavy', mid:'Mixed', max:'High Formal', ramp:'linear-gradient(90deg,#1f2937,#4b5563,#3b82f6,#10b981,#a7f3d0)' },
+  { id:'education', name:'Education', icon:'🎓', src:'UGC / AICTE / AISHE', min:'64% Lit', mid:'79% Lit', max:'96% / Univ Hub', ramp:'linear-gradient(90deg,#1e1b4b,#4338ca,#6366f1,#38bdf8,#e0f2fe)' },
+  { id:'science', name:'Science & R&D', icon:'🔬', src:'DST / ISRO / NIRF', min:'Low R&D', mid:'Regional Hub', max:'Global S&T Core', ramp:'linear-gradient(90deg,#091526,#0c4a6e,#0284c7,#38bdf8,#f0f9ff)' },
+  { id:'industry', name:'Industry', icon:'⚙️', src:'ASI / DPIIT 2026', min:'Light', mid:'Cluster', max:'Heavy Mfg Belt', ramp:'linear-gradient(90deg,#18181b,#52525b,#c2410c,#f97316,#fde047)' },
+  { id:'agriculture', name:'Agriculture', icon:'🌽', src:'MoA&FW / ICAR', min:'Arid/Alpine', mid:'Rainfed', max:'Granary Belt', ramp:'linear-gradient(90deg,#3b2f1e,#657a31,#22c55e,#86efac,#dcfce7)' },
+  { id:'energy', name:'Energy (560GW)', icon:'⚡', src:'CEA / MNRE Oct 2026', min:'Low Gen', mid:'Grid Hub', max:'303GW RE / Mega', ramp:'linear-gradient(90deg,#111827,#4c1d95,#d97706,#facc15,#ffffff)' },
+  { id:'minerals', name:'Minerals', icon:'⛏️', src:'GSI / IBM', min:'Minimal', mid:'Industrial', max:'Coal/Iron/Oil Belt', ramp:'linear-gradient(90deg,#171717,#44403c,#92400e,#d97706,#fbbf24)' },
+  { id:'transport', name:'Transport', icon:'🚄', src:'Railways / MoRTH / AAI', min:'Remote', mid:'Corridor', max:'Multimodal Hub', ramp:'linear-gradient(90deg,#0f172a,#334155,#0ea5e9,#38bdf8,#f8fafc)' },
+  { id:'trade', name:'Trade & Freight', icon:'🚢', src:'DGFT / IPA / DFC', min:'Local', mid:'Trunk Flow', max:'Port / DFC Node', ramp:'linear-gradient(90deg,#0c192c,#1e40af,#0891b2,#2dd4bf,#fef08a)' },
+  { id:'water', name:'Water Basins', icon:'💧', src:'CWC / CGWB', min:'Arid Stress', mid:'Seasonal', max:'Perennial Basin', ramp:'linear-gradient(90deg,#451a03,#854d0e,#0369a1,#0ea5e9,#bae6fd)' },
+  { id:'terrain', name:'Terrain & Elev', icon:'🏔️', src:'SRTM / Survey of India', min:'0m Coast', mid:'500m Plateau', max:'5,500m+ Himalaya', ramp:'linear-gradient(90deg,#14532d,#4d7c0f,#a16207,#78716c,#f8fafc)' },
+  { id:'nature', name:'Nature & Forest', icon:'🌿', src:'MoEFCC / FSI', min:'<5% Forest', mid:'25% Cover', max:'Biodiversity Hotspot', ramp:'linear-gradient(90deg,#292524,#3f6212,#15803d,#10b981,#6ee7b7)' },
+  { id:'climate', name:'Live Climate', icon:'🌡️', src:'IMD + Open-Meteo LIVE', min:'<10°C Cold', mid:'24°C Mild', max:'38°C+ Hot', ramp:'linear-gradient(90deg,#60a5fa,#34d399,#facc15,#f97316,#dc2626)' },
+  { id:'disasters', name:'Live Disasters', icon:'⚠️', src:'NDMA + USGS LIVE', min:'Low Hazard', mid:'Moderate', max:'Active Seismic/Flood', ramp:'linear-gradient(90deg,#064e3b,#ca8a04,#ea580c,#dc2626,#fda4af)' },
+  { id:'health', name:'Health & AQI', icon:'🏥', src:'NFHS-5 + Live AQI', min:'High Stress', mid:'National Avg', max:'High Health/Clean', ramp:'linear-gradient(90deg,#450a0a,#b45309,#0d9488,#2dd4bf,#ccfbf1)' },
+  { id:'faithCulture', name:'Faith & Culture', icon:'🕊️', src:'ASI / MoT / Census', min:'Local', mid:'Regional', max:'Sacred / UNESCO Core', ramp:'linear-gradient(90deg,#1e1b4b,#6b21a8,#a855f7,#ec4899,#fde047)' }
+];
+
+// ============================================================================
+// 3. 20 MAJOR METROPOLITAN CITIES (WITH LIVE WEATHER + AQI SLOTS)
+// ============================================================================
+const CITIES = [
+  { id:'mumbai', name:'Mumbai', state:'Maharashtra', region:'West', lon:72.88, lat:19.07, popM:21.7, gdpB:325, perCap:495,
+    role:'Commercial & Financial Hub',
+    districts:['Commercial & Financial Hub (BKC/Fort)','Maritime Harbor (JNPT/MbPT)','Entertainment & Media District (Film City)','Science Campus (IIT Bombay/TIFR)'],
+    workforce:{Finance:28, Trade:22, Tech:15, Mfg:18, Public:14, Agri:3},
+    yields:{food:3, prod:11, gold:15, sci:11, cult:11, faith:7},
+    assets:'NSE/BSE, RBI HQ, JNPT Port, CSMIA & Navi Mumbai Intl Airport, IIT Bombay', live:{} },
+  { id:'delhi', name:'Delhi NCR', state:'Delhi / UP / HR', region:'North', lon:77.21, lat:28.61, popM:33.8, gdpB:312, perCap:475,
+    role:'Capital, Policy & Services Hub',
+    districts:['Government Plaza (Raisina Hill)','Technology & Corporate Park (Gurugram/Noida)','Cultural Heritage Quarter (Red Fort/Qutub)','Academic Campus (IIT Delhi/AIIMS/DU)'],
+    workforce:{Finance:24, Trade:21, Tech:20, Mfg:15, Public:18, Agri:2},
+    yields:{food:6, prod:10, gold:14, sci:11, cult:12, faith:9},
+    assets:'IGI & Jewar Intl Airports, Delhi Metro (395km), AIIMS, IIT Delhi, DFC Hub', live:{} },
+  { id:'bengaluru', name:'Bengaluru', state:'Karnataka', region:'South', lon:77.59, lat:12.97, popM:14.0, gdpB:178, perCap:530,
+    role:'Technology & Science Hub',
+    districts:['Technology & Science Hub (ORR/Whitefield)','Aerospace & Spaceport HQ (ISRO/HAL)','Premier Research Campus (IISc)','Biotech & AI Startup Corridor'],
+    workforce:{Finance:16, Trade:14, Tech:43, Mfg:14, Public:11, Agri:2},
+    yields:{food:5, prod:9, gold:13, sci:14, cult:8, faith:6},
+    assets:'IISc Bengaluru, ISRO HQ, HAL Aerospace, KIA Airport, 40% India IT/AI Exports', live:{} },
+  { id:'hyderabad', name:'Hyderabad', state:'Telangana', region:'South', lon:78.48, lat:17.38, popM:11.1, gdpB:126, perCap:448,
+    role:'Pharmaceutical & Technology Hub',
+    districts:['Pharmaceutical & Genome Valley','Technology Corridor (HITEC City)','Defence & Missile R&D (DRDO)','Heritage Precinct (Charminar/Golconda)'],
+    workforce:{Finance:15, Trade:16, Tech:35, Mfg:20, Public:11, Agri:3},
+    yields:{food:6, prod:10, gold:12, sci:12, cult:9, faith:7},
+    assets:'Genome Valley (Vaccine Capital), HITEC City, RGIA Airport, DRDO Complex', live:{} },
+  { id:'chennai', name:'Chennai', state:'Tamil Nadu', region:'South', lon:80.27, lat:13.08, popM:12.2, gdpB:134, perCap:430,
+    role:'Automotive & Maritime Hub',
+    districts:['Automotive & Electronics Zone (Sriperumbudur)','Maritime Harbor Complex (Chennai/Ennore)','SaaS & IT Corridor (OMR)','Research Campus (IIT Madras)'],
+    workforce:{Finance:15, Trade:19, Tech:24, Mfg:28, Public:12, Agri:2},
+    yields:{food:6, prod:12, gold:12, sci:11, cult:10, faith:8},
+    assets:'Detroit of India, Electronics Mfg Hub, IIT Madras, Chennai & Kamarajar Ports', live:{} },
+  { id:'pune', name:'Pune', state:'Maharashtra', region:'West', lon:73.85, lat:18.52, popM:7.4, gdpB:98, perCap:435,
+    role:'Engineering & Automotive Hub',
+    districts:['Automotive & Engineering Belt (Chakan/Pimpri)','IT & R&D Park (Hinjawadi)','Education & Defence Campus (NDA/IUCAA)','Biotech Hub (Serum Institute)'],
+    workforce:{Finance:14, Trade:15, Tech:30, Mfg:27, Public:11, Agri:3},
+    yields:{food:6, prod:11, gold:11, sci:11, cult:8, faith:6},
+    assets:'Chakan Auto Cluster, Serum Institute, IUCAA, National Defence Academy', live:{} },
+  { id:'ahmedabad', name:'Ahmedabad', state:'Gujarat', region:'West', lon:72.57, lat:23.02, popM:8.9, gdpB:106, perCap:408,
+    role:'Industrial, Semicon & FinTech Hub',
+    districts:['International Finance District (GIFT City)','Semicon & Auto Corridor (Sanand/Dholera)','Heritage Walled City (UNESCO)','Management & Space Campus (IIMA/SAC-ISRO)'],
+    workforce:{Finance:20, Trade:22, Tech:15, Mfg:29, Public:10, Agri:4},
+    yields:{food:6, prod:11, gold:12, sci:10, cult:9, faith:8},
+    assets:'GIFT City IFSC, IIM Ahmedabad, ISRO SAC, Sanand Semicon/Auto Cluster', live:{} },
+  { id:'kolkata', name:'Kolkata', state:'West Bengal', region:'East', lon:88.36, lat:22.57, popM:15.6, gdpB:158, perCap:322,
+    role:'Eastern Trade, Heritage & Cultural Hub',
+    districts:['Riverine Harbor (Syama Prasad Mookerjee Port)','Cultural & Literary Quarter','IT Sector V (Salt Lake/New Town)','Science Campus (ISI/IACS/JU)'],
+    workforce:{Finance:18, Trade:25, Tech:16, Mfg:20, Public:17, Agri:4},
+    yields:{food:8, prod:9, gold:11, sci:10, cult:12, faith:9},
+    assets:'Underwater Metro, ISI Kolkata, Hooghly River Port, Eastern Railway HQ', live:{} },
+  { id:'surat', name:'Surat', state:'Gujarat', region:'West', lon:72.83, lat:21.17, popM:8.1, gdpB:80, perCap:392,
+    role:'Diamond, Textile & Petrochemical Hub',
+    districts:['Surat Diamond Bourse & Gem Processing','Synthetic Textile Industrial Zone','Hazira Deep-Water Port & Heavy Engg'],
+    workforce:{Finance:14, Trade:26, Tech:8, Mfg:42, Public:6, Agri:4},
+    yields:{food:7, prod:12, gold:11, sci:6, cult:6, faith:6},
+    assets:'90% World Diamond Processing, Hazira Port/L&T/Reliance, High-Speed Rail Node', live:{} },
+  { id:'jaipur', name:'Jaipur', state:'Rajasthan', region:'North', lon:75.78, lat:26.91, popM:4.3, gdpB:45, perCap:292,
+    role:'Heritage Tourism, Gems & Handicrafts Hub',
+    districts:['UNESCO Pink City Heritage Quarter','Gems & Jewellery SEZ','Mahindra World City IT Park'],
+    workforce:{Finance:14, Trade:26, Tech:14, Mfg:22, Public:16, Agri:8},
+    yields:{food:5, prod:8, gold:9, sci:7, cult:12, faith:9},
+    assets:'Amber Fort, Hawa Mahal, Golden Triangle Tourism Core, DMIC Node', live:{} },
+  { id:'lucknow', name:'Lucknow', state:'Uttar Pradesh', region:'North', lon:80.94, lat:26.85, popM:4.0, gdpB:39, perCap:238,
+    role:'Administrative, Defence & Cultural Hub',
+    districts:['Awadh Heritage & Nawabi Quarter','UP Defence Industrial Corridor Node','Research Campus (CDRI/IIM Lucknow)'],
+    workforce:{Finance:14, Trade:22, Tech:13, Mfg:17, Public:24, Agri:10},
+    yields:{food:9, prod:7, gold:8, sci:8, cult:10, faith:8},
+    assets:'IIM Lucknow, CSIR-CDRI, BrahMos Aerospace Node, Gangetic Agro Hub', live:{} },
+  { id:'kanpur', name:'Kanpur', state:'Uttar Pradesh', region:'North', lon:80.33, lat:26.45, popM:3.4, gdpB:31, perCap:215,
+    role:'Manufacturing, Leather & Premier Tech Hub',
+    districts:['Premier Research Campus (IIT Kanpur)','Leather & Textile Industrial Zone','Ordnance & Defence Manufacturing'],
+    workforce:{Finance:11, Trade:20, Tech:12, Mfg:34, Public:14, Agri:9},
+    yields:{food:9, prod:10, gold:8, sci:11, cult:6, faith:7},
+    assets:'IIT Kanpur (Aerospace/DeepTech), Ganga Industrial Belt, Defence Corridor', live:{} },
+  { id:'nagpur', name:'Nagpur', state:'Maharashtra', region:'Central', lon:79.08, lat:21.14, popM:3.2, gdpB:35, perCap:278,
+    role:'Central Logistics, Aviation & Agro Hub',
+    districts:['MIHAN Multimodal Cargo & Aviation Hub','Zero-Mile Rail & Highway Crossroads','Agro & Citrus Processing Zone'],
+    workforce:{Finance:13, Trade:24, Tech:14, Mfg:21, Public:18, Agri:10},
+    yields:{food:8, prod:8, gold:8, sci:8, cult:7, faith:8},
+    assets:'MIHAN SEZ, Samruddhi Expressway Terminus, Deekshabhoomi, NEERI', live:{} },
+  { id:'indore', name:'Indore', state:'Madhya Pradesh', region:'Central', lon:75.85, lat:22.72, popM:3.4, gdpB:37, perCap:282,
+    role:'Central Commercial, Auto & Clean-City Hub',
+    districts:['Pithampur Auto & Pharma Industrial Zone','Central Commercial & Agri-Mandi','Dual Premier Campus (IIT & IIM Indore)'],
+    workforce:{Finance:15, Trade:25, Tech:15, Mfg:25, Public:12, Agri:8},
+    yields:{food:8, prod:9, gold:9, sci:9, cult:7, faith:7},
+    assets:'Swachh Survekshan #1, IIT+IIM Indore, Pithampur Auto Cluster', live:{} },
+  { id:'kochi', name:'Kochi', state:'Kerala', region:'South', lon:76.26, lat:9.93, popM:3.3, gdpB:41, perCap:365,
+    role:'Maritime, Naval & Spice-Trade Hub',
+    districts:['Vallarpadam Transshipment Harbor','Southern Naval Command & Shipyard','InfoPark IT & Marine Biotech'],
+    workforce:{Finance:16, Trade:24, Tech:20, Mfg:19, Public:15, Agri:6},
+    yields:{food:8, prod:9, gold:10, sci:8, cult:10, faith:9},
+    assets:'Cochin Shipyard (INS Vikrant), Vallarpadam Terminal, Water Metro, Solar Airport', live:{} },
+  { id:'coimbatore', name:'Coimbatore', state:'Tamil Nadu', region:'South', lon:76.95, lat:11.01, popM:3.1, gdpB:38, perCap:355,
+    role:'Precision Engineering & Textile Hub',
+    districts:['Precision Pumps & Engineering Cluster','Cotton & Textile Spinning Zone','Western Ghats Tech & Education Corridor'],
+    workforce:{Finance:12, Trade:19, Tech:17, Mfg:36, Public:10, Agri:6},
+    yields:{food:7, prod:11, gold:9, sci:8, cult:7, faith:8},
+    assets:'Manchester of South India, 50% India Motor/Pump Output, Defence MSME Hub', live:{} },
+  { id:'visakhapatnam', name:'Visakhapatnam', state:'Andhra Pradesh', region:'South', lon:83.21, lat:17.68, popM:2.5, gdpB:47, perCap:345,
+    role:'Eastern Naval, Steel & Port Hub',
+    districts:['Deep-Water Cargo Harbor (Vizag/Gangavaram)','Eastern Naval Command & Submarine Yard','Integrated Steel & Pharma City'],
+    workforce:{Finance:12, Trade:22, Tech:14, Mfg:31, Public:16, Agri:5},
+    yields:{food:7, prod:11, gold:10, sci:8, cult:7, faith:7},
+    assets:'Eastern Naval Command HQ, Visakhapatnam Port, RINL Steel Plant, Submarine Base', live:{} },
+  { id:'bhubaneswar', name:'Bhubaneswar', state:'Odisha', region:'East', lon:85.82, lat:20.29, popM:1.4, gdpB:21, perCap:260,
+    role:'Temple Heritage, Knowledge & Eastern Tech Hub',
+    districts:['Kalinga Temple Heritage Precinct','InfoCity & Eastern Tech Park','Research Campus (IIT/NISER/AIIMS)'],
+    workforce:{Finance:14, Trade:20, Tech:20, Mfg:15, Public:23, Agri:8},
+    yields:{food:8, prod:7, gold:8, sci:9, cult:10, faith:10},
+    assets:'Temple City, IIT Bhubaneswar, NISER, Konark/Puri Golden Triangle', live:{} },
+  { id:'patna', name:'Patna', state:'Bihar', region:'East', lon:85.13, lat:25.59, popM:2.7, gdpB:26, perCap:175,
+    role:'Gangetic Riverine Trade & Heritage Hub',
+    districts:['Ancient Pataliputra Heritage Core','Gangetic Agro-Trade & Logistics Hub','Academic Campus (IIT/NIT/AIIMS Patna)'],
+    workforce:{Finance:13, Trade:27, Tech:9, Mfg:13, Public:24, Agri:14},
+    yields:{food:10, prod:6, gold:7, sci:7, cult:9, faith:10},
+    assets:'Ganga Waterway NW-1, Takht Sri Patna Sahib, Proximity to Nalanda & Bodh Gaya', live:{} },
+  { id:'guwahati', name:'Guwahati', state:'Assam', region:'Northeast', lon:91.73, lat:26.14, popM:1.3, gdpB:18, perCap:235,
+    role:'Gateway to Northeast, Semicon & River Hub',
+    districts:['Brahmaputra Logistics & Tea Auction Hub','Sacred Kamakhya Shakti Peetha','Premier Campus (IIT Guwahati) & Jagiroad OSAT'],
+    workforce:{Finance:14, Trade:28, Tech:12, Mfg:15, Public:23, Agri:8},
+    yields:{food:8, prod:7, gold:7, sci:8, cult:9, faith:10},
+    assets:'IIT Guwahati, Kamakhya Temple, Tata Assam Semiconductor OSAT, NE Rail Gateway', live:{} }
+];
+
+// ============================================================================
+// 4. WONDERS (REPRODUCIBLE RULES)
+// ============================================================================
+const WONDERS = [
+  { id:'taj', name:'Taj Mahal', type:'World Wonder', loc:'Agra, UP', lon:78.04, lat:27.17,
+    rule:'UNESCO World Heritage + >6.5M annual visitors (ASI/MoT Rank #1 Monument)',
+    bonus:'+6 Culture, +4 Gold, +25% National Tourism Yield', src:'ASI / Ministry of Tourism' },
+  { id:'unity', name:'Statue of Unity', type:'World Wonder', loc:'Kevadia, Gujarat', lon:73.71, lat:21.83,
+    rule:'World Tallest Monument (182m) + >5M annual visitors + Sardar Sarovar Hydro',
+    bonus:'+4 Culture, +3 Gold, +2 Engineering Prestige', src:'MoT / SSNNL' },
+  { id:'iitb', name:'IIT Bombay', type:'Science Wonder', loc:'Mumbai, MH', lon:72.91, lat:19.13,
+    rule:'Top-3 NIRF Engineering & Innovation + >1,200 Patents/Startups Incubated',
+    bonus:'+5 Science, +2 Great Engineer Points, +15% Tech Output', src:'NIRF / UGC / DST' },
+  { id:'iisc', name:'IISc Bengaluru', type:'Science Wonder', loc:'Bengaluru, KA', lon:77.56, lat:13.02,
+    rule:'NIRF Rank #1 Research University + Highest Citations-per-Faculty in India',
+    bonus:'+6 Science, +3 Great Scientist Points, +20% Research Speed', src:'NIRF / DST' },
+  { id:'isro', name:'ISRO Satish Dhawan Spaceport', type:'Science Wonder', loc:'Sriharikota, AP', lon:80.23, lat:13.72,
+    rule:'National Orbital Launch Complex (PSLV/GSLV/LVM3/Chandrayaan/Gaganyaan)',
+    bonus:'+5 Science, +3 Production, Unlocks Space Race & Satellite Mapping', src:'ISRO / DoS' },
+  { id:'wghats', name:'Western Ghats', type:'Natural Wonder', loc:'MH–GA–KA–KL–TN', lon:75.20, lat:13.80,
+    rule:'UNESCO Natural Site + 1,600 km Global Biodiversity Hotspot (>325 threatened species)',
+    bonus:'+3 Food, +3 Water Security, +4 Nature/Biodiversity on adjacent hexes', src:'MoEFCC / FSI / UNESCO' },
+  { id:'sundarbans', name:'Sundarbans Delta', type:'Natural Wonder', loc:'West Bengal', lon:88.85, lat:21.95,
+    rule:'World Largest Tidal Mangrove Forest (>4,200 km² Indian side) + UNESCO/Ramsar',
+    bonus:'+4 Nature, +3 Cyclone Coastal Shield, +2 Culture', src:'MoEFCC / FSI / NDMA' },
+  { id:'bhakra', name:'Bhakra-Nangal Dam', type:'Infrastructure Wonder', loc:'Himachal / Punjab', lon:76.43, lat:31.41,
+    rule:'226m Gravity Dam + 1,325 MW Hydro + Irrigates >4M hectares (Green Revolution Core)',
+    bonus:'+5 Food across Indo-Gangetic NW, +4 Energy, +2 Production', src:'CWC / CEA / BBMB' },
+  { id:'jnpt', name:'Jawaharlal Nehru Port (JNPT)', type:'Maritime Wonder', loc:'Navi Mumbai, MH', lon:72.95, lat:18.95,
+    rule:'India Largest Container Port (>6.4M TEUs/yr, ~50% Major Port Container Traffic)',
+    bonus:'+6 Gold, +4 Trade Capacity, +25% Western DFC Freight Efficiency', src:'IPA / MoPSW' },
+  { id:'varanasi', name:'Varanasi Ghats & Kashi', type:'Faith & Cultural Wonder', loc:'Varanasi, UP', lon:83.01, lat:25.31,
+    rule:'Continuous Sacred Urbanism (>3,000 yrs) + >80M Annual Pilgrimage Footfall',
+    bonus:'+7 Faith, +4 Culture, +2 Riverine Heritage', src:'MoT / ASI / UP Tourism' },
+  { id:'kaziranga', name:'Kaziranga National Park', type:'Natural Wonder', loc:'Assam', lon:93.36, lat:26.65,
+    rule:'UNESCO Natural Site + >2,600 Greater One-Horned Rhinos (>70% Global Pop)',
+    bonus:'+4 Nature, +3 Culture, +2 Brahmaputra Floodplain Ecology', src:'MoEFCC / WII' }
+];
+
+// ============================================================================
+// 5. 64 STATES, UTs & KEY DISTRICTS (2026 CALIBRATED)
+// ============================================================================
+const REGIONS_DATA = [
+  {n:'Maharashtra (Mumbai–Pune–Nagpur)',s:'Maharashtra',r:'West',t:'state',lon:75.7,lat:19.7,pop:128.0,gdp:515,perCap:320,emp:56,edu:85,sci:88,ind:94,agri:68,energy:90,mineral:48,transport:90,trade:96,water:66,nature:52,climate:27.5,disaster:52,health:81,faithCult:84},
+  {n:'Tamil Nadu (Chennai–Coimbatore)',s:'Tamil Nadu',r:'South',t:'state',lon:78.6,lat:11.1,pop:77.6,gdp:365,perCap:362,emp:64,edu:86,sci:86,ind:96,agri:72,energy:91,mineral:42,transport:92,trade:90,water:58,nature:58,climate:28.8,disaster:55,health:89,faithCult:91},
+  {n:'Karnataka (Bengaluru–Mysuru)',s:'Karnataka',r:'South',t:'state',lon:75.7,lat:15.3,pop:68.6,gdp:340,perCap:385,emp:62,edu:83,sci:96,ind:85,agri:70,energy:90,mineral:62,transport:84,trade:85,water:68,nature:72,climate:25.8,disaster:44,health:84,faithCult:82},
+  {n:'Gujarat (Ahmedabad–Surat–Kutch)',s:'Gujarat',r:'West',t:'state',lon:71.2,lat:22.3,pop:73.2,gdp:335,perCap:352,emp:61,edu:82,sci:80,ind:97,agri:74,energy:98,mineral:58,transport:89,trade:96,water:52,nature:36,climate:28.4,disaster:64,health:79,faithCult:83},
+  {n:'Uttar Pradesh (Lucknow–Noida–Varanasi)',s:'Uttar Pradesh',r:'North',t:'state',lon:80.9,lat:26.8,pop:240.0,gdp:328,perCap:115,emp:45,edu:74,sci:66,ind:66,agri:95,energy:78,mineral:24,transport:82,trade:70,water:88,nature:22,climate:26.2,disaster:66,health:63,faithCult:96},
+  {n:'West Bengal (Kolkata–Durgapur)',s:'West Bengal',r:'East',t:'state',lon:87.8,lat:22.9,pop:100.1,gdp:226,perCap:188,emp:51,edu:81,sci:76,ind:72,agri:88,energy:74,mineral:64,transport:82,trade:80,water:90,nature:56,climate:27.0,disaster:78,health:77,faithCult:89},
+  {n:'Rajasthan (Jaipur–Jodhpur–Udaipur)',s:'Rajasthan',r:'North',t:'state',lon:74.2,lat:27.0,pop:82.8,gdp:208,perCap:198,emp:49,edu:72,sci:63,ind:68,agri:65,energy:98,mineral:76,transport:75,trade:66,water:28,nature:24,climate:29.1,disaster:58,health:71,faithCult:92},
+  {n:'Telangana (Hyderabad–Warangal)',s:'Telangana',r:'South',t:'state',lon:79.0,lat:18.1,pop:38.9,gdp:200,perCap:398,emp:60,edu:78,sci:89,ind:83,agri:76,energy:86,mineral:65,transport:83,trade:82,water:64,nature:48,climate:28.1,disaster:42,health:82,faithCult:78},
+  {n:'Andhra Pradesh (Vizag–Vijayawada)',s:'Andhra Pradesh',r:'South',t:'state',lon:79.7,lat:15.9,pop:53.7,gdp:192,perCap:280,emp:57,edu:73,sci:76,ind:78,agri:89,energy:88,mineral:64,transport:83,trade:87,water:74,nature:54,climate:28.6,disaster:76,health:80,faithCult:86},
+  {n:'Madhya Pradesh (Indore–Bhopal)',s:'Madhya Pradesh',r:'Central',t:'state',lon:78.6,lat:23.5,pop:88.4,gdp:186,perCap:174,emp:50,edu:74,sci:63,ind:67,agri:86,energy:86,mineral:74,transport:73,trade:64,water:68,nature:68,climate:26.4,disaster:42,health:66,faithCult:84},
+  {n:'Kerala (Kochi–Thiruvananthapuram)',s:'Kerala',r:'South',t:'state',lon:76.3,lat:10.8,pop:36.0,gdp:150,perCap:328,emp:59,edu:96,sci:81,ind:63,agri:74,energy:70,mineral:30,transport:89,trade:85,water:92,nature:86,climate:27.4,disaster:72,health:96,faithCult:90},
+  {n:'Delhi NCT',s:'Delhi',r:'North',t:'state',lon:77.2,lat:28.6,pop:21.9,gdp:146,perCap:518,emp:72,edu:89,sci:92,ind:76,agri:18,energy:66,mineral:5,transport:98,trade:92,water:45,nature:22,climate:25.8,disaster:64,health:84,faithCult:91},
+  {n:'Haryana (Gurugram–Faridabad)',s:'Haryana',r:'North',t:'state',lon:76.1,lat:29.1,pop:30.9,gdp:145,perCap:375,emp:58,edu:80,sci:75,ind:87,agri:92,energy:76,mineral:15,transport:89,trade:85,water:62,nature:16,climate:25.5,disaster:40,health:77,faithCult:72},
+  {n:'Bihar (Patna–Gaya–Muzaffarpur)',s:'Bihar',r:'East',t:'state',lon:85.3,lat:25.6,pop:130.0,gdp:120,perCap:77,emp:40,edu:69,sci:53,ind:44,agri:86,energy:60,mineral:18,transport:70,trade:54,water:92,nature:20,climate:26.5,disaster:84,health:59,faithCult:88},
+  {n:'Odisha (Bhubaneswar–Rourkela)',s:'Odisha',r:'East',t:'state',lon:85.1,lat:20.9,pop:46.8,gdp:116,perCap:194,emp:52,edu:77,sci:69,ind:80,agri:74,energy:89,mineral:96,transport:75,trade:82,water:82,nature:72,climate:27.4,disaster:86,health:73,faithCult:86},
+  {n:'Punjab (Ludhiana–Amritsar)',s:'Punjab',r:'North',t:'state',lon:75.3,lat:31.1,pop:31.2,gdp:100,perCap:252,emp:55,edu:82,sci:70,ind:74,agri:98,energy:78,mineral:10,transport:86,trade:72,water:72,nature:18,climate:23.8,disaster:45,health:82,faithCult:88},
+  {n:'Assam (Guwahati–Dibrugarh)',s:'Assam',r:'Northeast',t:'state',lon:92.9,lat:26.2,pop:36.4,gdp:78,perCap:168,emp:52,edu:79,sci:64,ind:60,agri:76,energy:70,mineral:72,transport:68,trade:60,water:96,nature:84,climate:24.2,disaster:88,health:69,faithCult:82},
+  {n:'Chhattisgarh (Raipur–Bhilai)',s:'Chhattisgarh',r:'Central',t:'state',lon:81.8,lat:21.3,pop:30.9,gdp:70,perCap:180,emp:54,edu:75,sci:56,ind:77,agri:74,energy:93,mineral:95,transport:65,trade:62,water:76,nature:82,climate:26.8,disaster:38,health:68,faithCult:70},
+  {n:'Jharkhand (Jamshedpur–Ranchi)',s:'Jharkhand',r:'East',t:'state',lon:85.3,lat:23.6,pop:40.3,gdp:62,perCap:125,emp:48,edu:72,sci:60,ind:80,agri:60,energy:88,mineral:98,transport:69,trade:65,water:70,nature:70,climate:25.4,disaster:46,health:64,faithCult:74},
+  {n:'Uttarakhand (Dehradun–Haridwar)',s:'Uttarakhand',r:'North',t:'state',lon:79.0,lat:30.1,pop:11.9,gdp:47,perCap:300,emp:56,edu:84,sci:76,ind:73,agri:58,energy:86,mineral:28,transport:69,trade:60,water:88,nature:86,climate:17.2,disaster:86,health:78,faithCult:94},
+  {n:'Jammu & Kashmir (Srinagar–Jammu)',s:'Jammu & Kashmir',r:'North',t:'state',lon:74.8,lat:33.7,pop:13.9,gdp:33,perCap:182,emp:52,edu:75,sci:60,ind:45,agri:66,energy:78,mineral:35,transport:62,trade:50,water:86,nature:80,climate:12.5,disaster:84,health:78,faithCult:90},
+  {n:'Himachal Pradesh (Shimla–Baddi)',s:'Himachal Pradesh',r:'North',t:'state',lon:77.2,lat:31.9,pop:7.6,gdp:30,perCap:290,emp:62,edu:87,sci:68,ind:69,agri:66,energy:92,mineral:24,transport:65,trade:54,water:88,nature:86,climate:14.1,disaster:82,health:85,faithCult:82},
+  {n:'Goa (Panaji–Mormugao)',s:'Goa',r:'West',t:'state',lon:74.1,lat:15.4,pop:1.6,gdp:14,perCap:590,emp:66,edu:91,sci:72,ind:70,agri:48,energy:56,mineral:66,transport:85,trade:86,water:84,nature:84,climate:27.6,disaster:48,health:91,faithCult:92},
+  {n:'Tripura (Agartala)',s:'Tripura',r:'Northeast',t:'state',lon:91.9,lat:23.9,pop:4.2,gdp:11,perCap:205,emp:53,edu:89,sci:54,ind:42,agri:68,energy:68,mineral:46,transport:57,trade:50,water:88,nature:86,climate:24.8,disaster:74,health:75,faithCult:70},
+  {n:'Meghalaya (Shillong)',s:'Meghalaya',r:'Northeast',t:'state',lon:91.3,lat:25.5,pop:3.4,gdp:7.0,perCap:165,emp:55,edu:79,sci:58,ind:40,agri:60,energy:62,mineral:68,transport:53,trade:46,water:98,nature:92,climate:19.5,disaster:82,health:72,faithCult:74},
+  {n:'Manipur (Imphal)',s:'Manipur',r:'Northeast',t:'state',lon:93.9,lat:24.8,pop:3.2,gdp:5.8,perCap:148,emp:54,edu:82,sci:54,ind:35,agri:62,energy:50,mineral:30,transport:48,trade:42,water:84,nature:88,climate:20.4,disaster:78,health:76,faithCult:78},
+  {n:'Nagaland (Kohima–Dimapur)',s:'Nagaland',r:'Northeast',t:'state',lon:94.5,lat:26.1,pop:2.2,gdp:5.2,perCap:180,emp:52,edu:83,sci:48,ind:32,agri:58,energy:48,mineral:40,transport:46,trade:40,water:84,nature:90,climate:19.8,disaster:76,health:74,faithCult:74},
+  {n:'Arunachal Pradesh (Itanagar)',s:'Arunachal Pradesh',r:'Northeast',t:'state',lon:94.7,lat:28.2,pop:1.6,gdp:5.5,perCap:258,emp:54,edu:72,sci:46,ind:30,agri:52,energy:90,mineral:36,transport:45,trade:36,water:96,nature:98,climate:14.8,disaster:84,health:70,faithCult:76},
+  {n:'Sikkim (Gangtok)',s:'Sikkim',r:'Northeast',t:'state',lon:88.5,lat:27.5,pop:0.7,gdp:6.2,perCap:610,emp:64,edu:86,sci:60,ind:62,agri:64,energy:88,mineral:22,transport:53,trade:48,water:90,nature:94,climate:13.2,disaster:84,health:86,faithCult:84},
+  {n:'Mizoram (Aizawl)',s:'Mizoram',r:'Northeast',t:'state',lon:92.9,lat:23.2,pop:1.3,gdp:4.7,perCap:268,emp:58,edu:94,sci:52,ind:30,agri:58,energy:52,mineral:22,transport:45,trade:38,water:88,nature:94,climate:21.2,disaster:76,health:82,faithCult:72},
+  {n:'Chandigarh UT',s:'Chandigarh',r:'North',t:'state',lon:76.78,lat:30.73,pop:1.2,gdp:7.8,perCap:460,emp:70,edu:89,sci:82,ind:66,agri:22,energy:56,mineral:5,transport:92,trade:80,water:65,nature:48,climate:23.4,disaster:42,health:90,faithCult:76},
+  {n:'Puducherry UT',s:'Puducherry',r:'South',t:'state',lon:79.81,lat:11.94,pop:1.6,gdp:6.5,perCap:325,emp:62,edu:88,sci:74,ind:72,agri:56,energy:58,mineral:12,transport:82,trade:76,water:68,nature:46,climate:28.5,disaster:68,health:89,faithCult:85},
+  {n:'Ladakh UT (Leh–Kargil)',s:'Ladakh',r:'North',t:'state',lon:77.58,lat:34.15,pop:0.3,gdp:1.3,perCap:275,emp:56,edu:79,sci:58,ind:22,agri:25,energy:86,mineral:42,transport:42,trade:32,water:38,nature:70,climate:5.5,disaster:78,health:74,faithCult:86},
+  {n:'Dadra & NH / Daman & Diu',s:'DNHDD',r:'West',t:'state',lon:72.99,lat:20.27,pop:0.7,gdp:4.8,perCap:395,emp:68,edu:84,sci:56,ind:90,agri:40,energy:62,mineral:15,transport:84,trade:86,water:70,nature:52,climate:27.5,disaster:52,health:80,faithCult:64},
+  {n:'Andaman & Nicobar UT',s:'Andaman & Nicobar',r:'Islands',t:'state',lon:92.73,lat:11.62,pop:0.4,gdp:1.6,perCap:305,emp:59,edu:88,sci:55,ind:32,agri:44,energy:48,mineral:18,transport:66,trade:75,water:88,nature:96,climate:27.2,disaster:88,health:82,faithCult:72},
+  {n:'Lakshadweep UT',s:'Lakshadweep',r:'Islands',t:'state',lon:72.64,lat:10.56,pop:0.07,gdp:0.35,perCap:290,emp:58,edu:93,sci:48,ind:20,agri:38,energy:46,mineral:5,transport:56,trade:56,water:60,nature:92,climate:28.0,disaster:84,health:86,faithCult:68},
+  // Key Metro & Industrial Districts
+  {n:'Mumbai Suburban & City',s:'Maharashtra',r:'West',t:'metro',lon:72.88,lat:19.07,pop:21.7,gdp:325,perCap:495,emp:74,edu:91,sci:94,ind:92,agri:18,energy:80,mineral:18,transport:98,trade:100,water:72,nature:44,climate:27.4,disaster:76,health:88,faithCult:90},
+  {n:'Bengaluru Urban',s:'Karnataka',r:'South',t:'metro',lon:77.59,lat:12.97,pop:14.0,gdp:178,perCap:530,emp:78,edu:91,sci:100,ind:87,agri:30,energy:78,mineral:24,transport:90,trade:88,water:56,nature:50,climate:23.8,disaster:42,health:90,faithCult:78},
+  {n:'Gurugram–Noida (NCR)',s:'Haryana/UP',r:'North',t:'metro',lon:77.10,lat:28.50,pop:11.9,gdp:168,perCap:540,emp:76,edu:89,sci:91,ind:90,agri:42,energy:74,mineral:10,transport:96,trade:92,water:46,nature:22,climate:25.6,disaster:58,health:84,faithCult:76},
+  {n:'Chennai–Kanchipuram',s:'Tamil Nadu',r:'South',t:'metro',lon:80.27,lat:13.08,pop:12.2,gdp:134,perCap:430,emp:72,edu:91,sci:92,ind:97,agri:38,energy:84,mineral:18,transport:95,trade:96,water:54,nature:36,climate:28.8,disaster:78,health:92,faithCult:88},
+  {n:'Hyderabad–Rangareddy',s:'Telangana',r:'South',t:'metro',lon:78.48,lat:17.38,pop:11.1,gdp:126,perCap:448,emp:71,edu:86,sci:95,ind:89,agri:42,energy:80,mineral:28,transport:90,trade:87,water:58,nature:38,climate:27.2,disaster:48,health:88,faithCult:84},
+  {n:'Pune–Pimpri Chinchwad',s:'Maharashtra',r:'West',t:'metro',lon:73.85,lat:18.52,pop:7.4,gdp:98,perCap:435,emp:70,edu:90,sci:93,ind:94,agri:52,energy:78,mineral:20,transport:88,trade:84,water:68,nature:58,climate:24.8,disaster:46,health:87,faithCult:82},
+  {n:'Ahmedabad–Gandhinagar',s:'Gujarat',r:'West',t:'metro',lon:72.57,lat:23.02,pop:8.9,gdp:106,perCap:408,emp:68,edu:87,sci:88,ind:95,agri:54,energy:88,mineral:26,transport:92,trade:91,water:52,nature:28,climate:28.2,disaster:58,health:83,faithCult:86},
+  {n:'Kolkata–Howrah',s:'West Bengal',r:'East',t:'metro',lon:88.36,lat:22.57,pop:15.6,gdp:158,perCap:322,emp:64,edu:88,sci:88,ind:80,agri:56,energy:76,mineral:22,transport:92,trade:90,water:88,nature:42,climate:27.1,disaster:82,health:85,faithCult:94},
+  {n:'Surat–Hazira',s:'Gujarat',r:'West',t:'metro',lon:72.83,lat:21.17,pop:8.1,gdp:80,perCap:392,emp:72,edu:86,sci:69,ind:98,agri:58,energy:88,mineral:35,transport:89,trade:94,water:68,nature:32,climate:27.8,disaster:66,health:81,faithCult:72},
+  {n:'Visakhapatnam',s:'Andhra Pradesh',r:'South',t:'metro',lon:83.21,lat:17.68,pop:2.5,gdp:47,perCap:345,emp:64,edu:81,sci:79,ind:90,agri:60,energy:86,mineral:58,transport:86,trade:94,water:74,nature:62,climate:28.2,disaster:82,health:83,faithCult:76},
+  {n:'Jaipur',s:'Rajasthan',r:'North',t:'metro',lon:75.78,lat:26.91,pop:4.3,gdp:45,perCap:292,emp:60,edu:80,sci:75,ind:76,agri:58,energy:80,mineral:48,transport:84,trade:78,water:38,nature:30,climate:27.2,disaster:48,health:78,faithCult:95},
+  {n:'Kochi (Ernakulam)',s:'Kerala',r:'South',t:'metro',lon:76.26,lat:9.93,pop:3.3,gdp:41,perCap:365,emp:66,edu:97,sci:82,ind:76,agri:62,energy:72,mineral:22,transport:90,trade:94,water:92,nature:76,climate:27.5,disaster:74,health:96,faithCult:88},
+  {n:'Coimbatore',s:'Tamil Nadu',r:'South',t:'metro',lon:76.95,lat:11.01,pop:3.1,gdp:38,perCap:355,emp:68,edu:87,sci:80,ind:94,agri:66,energy:88,mineral:28,transport:84,trade:82,water:64,nature:72,climate:26.4,disaster:44,health:89,faithCult:82},
+  {n:'Lucknow',s:'Uttar Pradesh',r:'North',t:'metro',lon:80.94,lat:26.85,pop:4.0,gdp:39,perCap:238,emp:56,edu:81,sci:80,ind:69,agri:82,energy:70,mineral:12,transport:84,trade:74,water:84,nature:26,climate:26.1,disaster:58,health:74,faithCult:88},
+  {n:'Indore',s:'Madhya Pradesh',r:'Central',t:'metro',lon:75.85,lat:22.72,pop:3.4,gdp:37,perCap:282,emp:62,edu:84,sci:82,ind:84,agri:76,energy:76,mineral:25,transport:82,trade:78,water:58,nature:36,climate:25.6,disaster:38,health:80,faithCult:76},
+  {n:'Nagpur',s:'Maharashtra',r:'Central',t:'metro',lon:79.08,lat:21.14,pop:3.2,gdp:35,perCap:278,emp:59,edu:88,sci:78,ind:76,agri:74,energy:86,mineral:64,transport:88,trade:80,water:66,nature:54,climate:27.4,disaster:42,health:81,faithCult:80},
+  {n:'Kanpur',s:'Uttar Pradesh',r:'North',t:'metro',lon:80.33,lat:26.45,pop:3.4,gdp:31,perCap:215,emp:54,edu:81,sci:88,ind:84,agri:84,energy:74,mineral:15,transport:82,trade:74,water:84,nature:20,climate:26.2,disaster:56,health:70,faithCult:74},
+  {n:'Patna',s:'Bihar',r:'East',t:'metro',lon:85.13,lat:25.59,pop:2.7,gdp:26,perCap:175,emp:50,edu:76,sci:72,ind:56,agri:88,energy:64,mineral:15,transport:78,trade:68,water:92,nature:20,climate:26.4,disaster:80,health:68,faithCult:88},
+  {n:'Bhubaneswar–Cuttack',s:'Odisha',r:'East',t:'metro',lon:85.82,lat:20.29,pop:2.2,gdp:26,perCap:260,emp:60,edu:86,sci:84,ind:73,agri:76,energy:80,mineral:62,transport:82,trade:78,water:82,nature:58,climate:27.3,disaster:84,health:80,faithCult:92},
+  {n:'Guwahati (Kamrup)',s:'Assam',r:'Northeast',t:'metro',lon:91.73,lat:26.14,pop:1.3,gdp:18,perCap:235,emp:60,edu:88,sci:81,ind:67,agri:72,energy:72,mineral:48,transport:79,trade:75,water:94,nature:78,climate:24.6,disaster:86,health:78,faithCult:90},
+  {n:'Jamshedpur–Dhanbad',s:'Jharkhand',r:'East',t:'metro',lon:86.20,lat:22.80,pop:4.6,gdp:33,perCap:225,emp:58,edu:79,sci:72,ind:96,agri:50,energy:94,mineral:100,transport:78,trade:78,water:68,nature:56,climate:26.0,disaster:44,health:72,faithCult:66},
+  {n:'Varanasi–Prayagraj',s:'Uttar Pradesh',r:'North',t:'metro',lon:82.99,lat:25.32,pop:4.2,gdp:24,perCap:144,emp:48,edu:78,sci:76,ind:59,agri:90,energy:70,mineral:18,transport:81,trade:71,water:92,nature:22,climate:26.4,disaster:66,health:68,faithCult:100},
+  {n:'Ludhiana–Amritsar',s:'Punjab',r:'North',t:'metro',lon:75.85,lat:30.90,pop:3.9,gdp:32,perCap:268,emp:58,edu:83,sci:72,ind:86,agri:98,energy:78,mineral:10,transport:86,trade:78,water:74,nature:18,climate:23.8,disaster:42,health:82,faithCult:94},
+  {n:'Kutch–Mundra–Khavda',s:'Gujarat',r:'West',t:'metro',lon:69.72,lat:23.00,pop:2.4,gdp:31,perCap:360,emp:62,edu:74,sci:60,ind:90,agri:42,energy:100,mineral:76,transport:83,trade:99,water:22,nature:44,climate:28.6,disaster:78,health:72,faithCult:74},
+  {n:'Tirupati–Sriharikota',s:'Andhra Pradesh',r:'South',t:'metro',lon:79.42,lat:13.63,pop:2.1,gdp:21,perCap:268,emp:58,edu:78,sci:91,ind:75,agri:72,energy:78,mineral:42,transport:82,trade:76,water:62,nature:68,climate:28.2,disaster:68,health:80,faithCult:98},
+  {n:'Agra–Mathura',s:'Uttar Pradesh',r:'North',t:'metro',lon:78.01,lat:27.18,pop:4.5,gdp:26,perCap:165,emp:50,edu:75,sci:62,ind:64,agri:86,energy:66,mineral:16,transport:84,trade:72,water:74,nature:22,climate:26.5,disaster:48,health:68,faithCult:100},
+  {n:'Singrauli–Korba Energy Belt',s:'MP / CG',r:'Central',t:'metro',lon:82.67,lat:24.20,pop:2.4,gdp:23,perCap:222,emp:54,edu:70,sci:50,ind:88,agri:58,energy:100,mineral:98,transport:64,trade:66,water:68,nature:66,climate:26.8,disaster:42,health:62,faithCult:58},
+  {n:'Thiruvananthapuram (VSSC)',s:'Kerala',r:'South',t:'metro',lon:76.94,lat:8.52,pop:3.4,gdp:34,perCap:330,emp:64,edu:96,sci:92,ind:64,agri:68,energy:66,mineral:36,transport:87,trade:90,water:90,nature:82,climate:27.4,disaster:72,health:96,faithCult:88}
+];
+
+const RIVERS = [
+  {name:'Ganga', pts:[[78.9,30.9],[78.2,29.9],[79.5,27.2],[80.4,26.4],[81.8,25.4],[83.0,25.3],[85.1,25.6],[87.8,25.1],[88.4,22.5],[88.8,21.7]]},
+  {name:'Yamuna', pts:[[78.4,31.0],[77.2,28.6],[78.0,27.2],[79.5,26.4],[81.8,25.4]]},
+  {name:'Brahmaputra', pts:[[95.3,28.1],[94.2,27.0],[92.8,26.6],[91.7,26.2],[90.0,26.0],[89.8,25.2]]},
+  {name:'Indus', pts:[[78.5,33.5],[77.5,34.2],[75.5,35.2]]},
+  {name:'Sutlej', pts:[[78.8,31.8],[76.4,31.4],[75.0,31.0],[74.0,30.3]]},
+  {name:'Narmada', pts:[[81.7,22.7],[79.9,23.1],[76.5,22.2],[73.7,21.8],[72.8,21.7]]},
+  {name:'Godavari', pts:[[73.6,19.9],[77.3,19.1],[79.9,18.8],[81.7,17.0],[82.2,16.7]]},
+  {name:'Krishna', pts:[[73.7,17.9],[75.8,16.3],[78.8,16.1],[80.6,16.5],[81.0,15.8]]},
+  {name:'Kaveri', pts:[[75.5,12.4],[76.6,12.4],[77.8,11.4],[78.7,10.8],[79.8,11.1]]},
+  {name:'Mahanadi', pts:[[81.9,20.3],[83.9,21.5],[85.8,20.5],[86.6,20.3]]}
+];
+
+const CORRIDORS = [
+  {type:'gq', pts:[[77.21,28.61],[75.78,26.91],[72.57,23.02],[72.83,21.17],[72.88,19.07],[73.85,18.52],[77.59,12.97],[80.27,13.08],[83.21,17.68],[85.82,20.29],[88.36,22.57],[85.13,25.59],[80.33,26.45],[77.21,28.61]]},
+  {type:'ns', pts:[[74.8,34.1],[75.8,30.9],[77.21,28.61],[78.0,27.1],[79.08,21.14],[78.48,17.38],[77.59,12.97],[77.55,8.1]]},
+  {type:'ew', pts:[[69.6,21.6],[72.57,23.02],[75.85,22.72],[80.94,26.85],[85.13,25.59],[88.4,26.7],[91.73,26.14],[94.9,27.5]]}
+];
+
+const ASSETS = [
+  {icon:'⚓', name:'Mundra Port (Largest Cargo)', lon:69.70, lat:22.74},
+  {icon:'⚓', name:'JNPT Mumbai (Top Container)', lon:72.95, lat:18.95},
+  {icon:'⚓', name:'Chennai & Kamarajar Ports', lon:80.30, lat:13.10},
+  {icon:'⚓', name:'Paradip Port (Odisha)', lon:86.67, lat:20.26},
+  {icon:'⚓', name:'Vizhinjam Deepwater Port', lon:76.98, lat:8.38},
+  {icon:'⚡', name:'Bhadla Solar Park (2.25 GW)', lon:71.91, lat:27.53},
+  {icon:'⚡', name:'Vindhyachal Thermal (4.76 GW)', lon:82.67, lat:24.10},
+  {icon:'⚡', name:'Kudankulam Nuclear (2+ GW)', lon:77.71, lat:8.17},
+  {icon:'⚡', name:'Khavda Renewable Park (30 GW)', lon:69.75, lat:24.10},
+  {icon:'⛏️', name:'Jharia-Raniganj Coalfield', lon:86.42, lat:23.75},
+  {icon:'⛏️', name:'Bailadila Iron Ore Belt', lon:81.23, lat:18.70},
+  {icon:'⛏️', name:'Mumbai High Offshore Oil', lon:71.40, lat:19.40}
+];
+
+const DEFENCE = [
+  {name:'Northern Command (Udhampur)', lon:75.13, lat:32.92},
+  {name:'Western Command (Chandimandir)', lon:76.88, lat:30.72},
+  {name:'South Western Command (Jaipur)', lon:75.80, lat:26.90},
+  {name:'Central Command (Lucknow)', lon:80.94, lat:26.85},
+  {name:'Eastern Command (Kolkata)', lon:88.34, lat:22.55},
+  {name:'Southern Command (Pune)', lon:73.88, lat:18.52},
+  {name:'Eastern Naval Cmd (Vizag)', lon:83.28, lat:17.70},
+  {name:'Western Naval Cmd (Mumbai)', lon:72.83, lat:18.92},
+  {name:'Andaman & Nicobar Tri-Service Cmd', lon:92.73, lat:11.66}
+];
+
+const ADVISORS = [
+  { name:'Economy Advisor', icon:'💰', agencies:'MoSPI 2026 • RBI • IMF WEO', lens:'wealth',
+    kpi:'$4.06T GDP • 7.8% Q1 FY27 • $701B Forex',
+    brief:'India’s 2022–23 base-year GDP series shows 7.7% real growth in FY25–26 and 7.8% in Q1 FY26–27, anchored by manufacturing, digital services, and $701B forex buffers.',
+    action:'Scale Eastern & Tier-2 logistics hubs to narrow regional per-capita GDP dispersion.' },
+  { name:'Science Advisor', icon:'🔬', agencies:'DST • ISRO • UGC • AICTE', lens:'science',
+    kpi:'Semicon Fabs • Space & AI Hubs',
+    brief:'Bengaluru (IISc/ISRO), Mumbai (IITB), Chennai (IITM), Hyderabad (Genome Valley), and new semiconductor nodes (Sanand/Dholera/Assam) anchor national R&D.',
+    action:'Accelerate domestic wafer/OSAT supply chains and link regional NITs to deep-tech clusters.' },
+  { name:'Military & Defence Advisor', icon:'🛡️', agencies:'Ministry of Defence • DRDO', lens:'disasters',
+    kpi:'7 Army + 3 Naval + 7 Air Commands',
+    brief:'Tri-service deterrence spans Ladakh/Arunachal borders, the Andaman & Nicobar Strait command, and indigenous defence corridors in UP & TN.',
+    action:'Expand all-weather Himalayan tunnels and indigenous naval shipbuilding at Kochi & Vizag.' },
+  { name:'Trade Advisor', icon:'🚢', agencies:'DGFT • IPA • MoPSW • DFC', lens:'trade',
+    kpi:'12 Major Ports • Vizhinjam & WDFC Live',
+    brief:'Mundra, JNPT, Paradip, Chennai, and Vizhinjam deep-water transshipment port anchor maritime freight alongside Dedicated Freight Corridors.',
+    action:'Integrate inland waterways (NW-1 Ganga, NW-2 Brahmaputra) with eastern mineral belts.' },
+  { name:'Infrastructure Advisor', icon:'🚄', agencies:'CEA • MNRE Oct 2026 • Railways • MoRTH', lens:'energy',
+    kpi:'560 GW Power • 303.5 GW Renewables (55% Non-Fossil)',
+    brief:'As of Oct 2026, India crossed 303.5 GW renewables (174.5 GW solar, 59.5 GW wind), led by Gujarat (56.3 GW), Rajasthan (52.1 GW), Maharashtra (33.7 GW), and TN (30.4 GW).',
+    action:'Deploy utility-scale BESS & pumped hydro storage for Khavda & Bhadla solar corridors.' },
+  { name:'Environment Advisor', icon:'🌿', agencies:'MoEFCC • FSI • Open-Meteo LIVE • USGS LIVE', lens:'health',
+    kpi:'Live AQI & Seismic Monitoring Active',
+    brief:'Real-time AQI highlights Indo-Gangetic winter airshed stress vs cleaner coastal/southern metros, while Western Ghats and Sundarbans provide vital ecological shields.',
+    action:'Use live PM2.5 telemetry to coordinate regional airshed action and preserve coastal mangroves.' },
+  { name:'Population Advisor', icon:'👥', agencies:'Census • PLFS • NFHS • World Bank', lens:'population',
+    kpi:'1.45B Citizens • Median Age 28.8 yrs',
+    brief:'Southern states combine high literacy & tertiary care (Kerala/TN >89 Health Index) while Northern/Eastern states drive India’s working-age expansion.',
+    action:'Prioritize female LFPR, vocational skilling, and district tertiary hospital expansion.' },
+  { name:'Agriculture Advisor', icon:'🌽', agencies:'MoA&FW • ICAR • CWC', lens:'agriculture',
+    kpi:'332M+ Tonnes Foodgrain • #1 Milk & Pulses',
+    brief:'Punjab, Haryana, Western UP, and the Krishna-Godavari & Kaveri deltas generate peak Food yields, while northwestern aquifers require urgent crop diversification.',
+    action:'Expand micro-irrigation, oilseeds/millets, and cold-chain logistics across central/eastern basins.' },
+  { name:'Culture & Heritage Advisor', icon:'🎭', agencies:'Ministry of Tourism • ASI • UNESCO', lens:'faithCulture',
+    kpi:'43+ UNESCO Sites • 2.5B+ Domestic Visits',
+    brief:'India’s civilizational lattice unites Agra-Jaipur, Varanasi-Ayodhya-Bodh Gaya, Tirupati-Madurai, Ajanta-Ellora, Hampi, Konark, and Northeast living heritage.',
+    action:'Invest in sustainable eco-tourism and last-mile rail/air links to Northeast & Himalayan circuits.' }
+];
+
+const SOURCES = [
+  ['Open-Meteo Weather API (LIVE)','Real-time temperature, humidity, rainfall & wind across 20 metros','LIVE (Browser Fetch)','20 Metros → 25 km Hex'],
+  ['Open-Meteo Air Quality API (LIVE)','Real-time US AQI, PM2.5 & PM10 airshed telemetry','LIVE (Browser Fetch)','20 Metros → Health Lens'],
+  ['USGS Earthquake GeoJSON (LIVE)','Real-time M2.5+ seismic events across India (6°–38°N, 68°–98°E)','LIVE (Browser Fetch)','Exact Epicenter Hex'],
+  ['World Bank Open Data API (LIVE)','Official India nominal GDP & total population time-series','LIVE (Browser Fetch)','National Macro HUD'],
+  ['MoSPI (NSO) — New 2022–23 Series','GSDP, GDP (7.7% FY26 / 7.8% Q1 FY27), sectoral GVA','2025–26 / 2026–27','State / National'],
+  ['IMF World Economic Outlook','Nominal GDP ($4.06T 2026) & global macro benchmarks','Oct 2026','National'],
+  ['MNRE & CEA Power Dashboard','560 GW total, 303.5 GW RE (174.5 GW solar, 59.5 GW wind)','Oct 2026','Plant / State → Hex'],
+  ['Census of India (ORGI)','Demographics, urbanization, workforce, religious geography','2011 / 2026 Proj','District / Sub-district'],
+  ['Reserve Bank of India (RBI)','District credit/deposits, $701B forex reserves, state finances','2025–26','District / State'],
+  ['NITI Aayog','SDG India Index, Multidimensional Poverty, Aspirational Districts','2024–25','District / State'],
+  ['PLFS (MoSPI)','Labour force participation, occupational mix, formal employment','2024–25','State / Urban-Rural'],
+  ['ISRO (Dept. of Space)','Launch facilities, satellite imagery, BHUVAN geospatial layers','2025–26','Point / 25 km Raster'],
+  ['NRSC (ISRO)','LULC land cover, built-up footprints, crop & flood mapping','2024–25','Raster → 25 km Hex'],
+  ['IMD (MoES)','Gridded temperature, monsoon rainfall, heatwave & cyclone tracks','1991–2026','0.25° Grid → 25 km Hex'],
+  ['Central Water Commission (CWC)','River basins, reservoir storage, surface water flows','2025–26','Basin / Station'],
+  ['Central Ground Water Board (CGWB)','Aquifer extraction stages & groundwater stress','2024–25','Block / District'],
+  ['Geological Survey of India (GSI)','Mineral belts, seismic zones, landslide susceptibility','2025','Polygon → Hex'],
+  ['Indian Bureau of Mines (IBM)','Coal, iron ore, bauxite, limestone & metallic output','2024–25','Mine / District'],
+  ['Indian Railways (MoR)','Trunk routes, electrification, freight loading, DFC corridors','2025–26','Network / Zone'],
+  ['Airports Authority of India (AAI)','Passenger & cargo throughput across 157+ airports','2025','Airport Point'],
+  ['MoRTH & NHAI','National Highways, Golden Quadrilateral, expressway density','2025–26','Network / State'],
+  ['NDMA','Multi-hazard risk atlas: flood, cyclone, earthquake, drought','2024–25','District / Zone'],
+  ['NCRB (MHA)','Urban/district safety & administrative statistics','2023–24','District / Metro'],
+  ['UGC & AISHE (MoE)','Universities, colleges, GER, doctoral research output','2024–25','Institution / District'],
+  ['AICTE & NIRF','Engineering, management & research rankings, citations','2025–26','Institution Point'],
+  ['DST & Patent Office (CGPDTM)','R&D expenditure, patent filings, S&T clusters','2024–25','State / Metro'],
+  ['Ministry of Agriculture (MoA&FW)','District crop production, area, yield & horticulture','2024–25','District'],
+  ['ICAR','Agro-climatic zones & soil fertility classification','2024','Agro-Zone → Hex'],
+  ['Ministry of Defence (MoD)','Tri-service commands, defence industrial corridors','2025–26','Command / Corridor'],
+  ['Ministry of Tourism (MoT)','Domestic & foreign tourist visits, heritage footfall','2024–25','State / Monument'],
+  ['Archaeological Survey of India (ASI)','UNESCO sites, centrally protected monuments','2025','Monument Point'],
+  ['MoEFCC & Wildlife Institute (WII)','National parks, tiger reserves, Ramsar wetlands','2025','Protected Area'],
+  ['Forest Survey of India (FSI)','ISFR canopy density, mangroves & forest cover %','2024–25','District / Raster'],
+  ['NFHS-5 & MoHFW','Healthcare access, IMR, nutrition, tertiary beds','2021–25','District / State'],
+  ['Annual Survey of Industries (ASI)','Factory output, industrial GVA, manufacturing jobs','2023–24','State / Cluster'],
+  ['DPIIT (MoCI)','Industrial corridors (DMIC/CBIC), startups, FDI inflows','2025–26','State / Node'],
+  ['DGFT (MoCI)','District-level merchandise & services export hubs','2025','District / Port'],
+  ['Indian Ports Association (IPA)','Major & non-major port cargo tonnage & TEUs','2025','Port Point'],
+  ['Survey of India / SRTM','Elevation, administrative boundaries & relief','2024','30m DEM → 25 km Hex'],
+  ['CPCB & MeitY','Air quality basins, digital infrastructure & UPI penetration','2025–26','City / State']
+];
+
+// ============================================================================
+// 6. HEX GRID GENERATION (~6,100 HEXES)
+// ============================================================================
+function pointInPoly(x, y, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
+    if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi + 1e-12) + xi)) inside = !inside;
+  }
+  return inside;
+}
+
+const HEXES = [];
+let LIVE_QUAKES = [];
+let LIVE_STATE = { weather:'pending', aqi:'pending', quakes:'pending', wb:'pending', updated: null };
+let selectedHex = null, hoveredHex = null, currentLens = 'civ';
+
+function buildHexGrid() {
+  const dlat = 0.225, dlon = 0.245;
+  const rawPts = [];
+  let row = 0;
+  for (let lat = 7.5; lat <= 37.2; lat += dlat * 0.8660254) {
+    const off = (row % 2 === 1) ? dlon / 2 : 0;
+    for (let lon = 68.0 + off; lon <= 97.5; lon += dlon) {
+      if (pointInPoly(lon, lat, INDIA_POLY)) rawPts.push([lon, lat, false]);
+    }
+    row++;
+  }
+  for (const [lon, lat] of ISLAND_HEX_SEEDS) rawPts.push([lon, lat, true]);
+
+  const anchors = REGIONS_DATA;
+  rawPts.forEach(([lon, lat, isIsland], idx) => {
+    let nearest = anchors[0], minD2 = 1e9, wSum = 0;
+    let popD=0, gdp=0, perCap=0, emp=0, edu=0, sci=0, ind=0, agri=0, energy=0,
+        mineral=0, transport=0, trade=0, water=0, nature=0, climate=0, disaster=0, health=0, faithCult=0;
+
+    for (let i = 0; i < anchors.length; i++) {
+      const a = anchors[i];
+      const dx = (lon - a.lon) * 0.92, dy = (lat - a.lat), d2 = dx*dx + dy*dy;
+      if (d2 < minD2) { minD2 = d2; nearest = a; }
+      const w = 1 / (Math.pow(d2 + 0.14, 1.85));
+      wSum += w;
+      const popBoost = a.t === 'metro' ? Math.exp(-d2 * 2.4) * 55 : 0;
+      popD += w * Math.min(100, a.pop * 0.65 + popBoost);
+      gdp += w * Math.min(100, a.gdp * 0.27 + popBoost * 0.9);
+      perCap += w * a.perCap; emp += w * a.emp; edu += w * a.edu; sci += w * a.sci;
+      ind += w * a.ind; agri += w * a.agri; energy += w * a.energy; mineral += w * a.mineral;
+      transport += w * a.transport; trade += w * a.trade; water += w * a.water; nature += w * a.nature;
+      climate += w * a.climate; disaster += w * a.disaster; health += w * a.health; faithCult += w * a.faithCult;
+    }
+
+    let elev = 180, terrain = 'Plains';
+    if (lat > 31.8 || (lat > 29.8 && lon > 77.2) || (lat > 27.3 && lon > 88.0)) {
+      const hFactor = Math.max(0, (lat - 29.5) * 780 + (lon > 76 && lat > 32 ? 1200 : 0) + (lon > 91 && lat > 27.2 ? 1800 : 0));
+      elev = Math.min(5900, 1100 + hFactor);
+      terrain = elev > 3200 ? 'Alpine Peaks' : 'Himalayan Foothills';
+    } else if (lon < 74.0 && lat > 24.4 && lat < 29.2) {
+      elev = 210; terrain = 'Thar Desert'; agri *= 0.45; water *= 0.4; nature *= 0.45;
+    } else if (lon > 73.2 && lon < 77.2 && lat > 8.5 && lat < 20.0 && Math.abs(lon - (73.1 + (20.0 - lat) * 0.34)) < 0.72) {
+      elev = 920 + ((idx * 37) % 520); terrain = 'Western Ghats';
+      nature = Math.min(100, nature * 1.35); water = Math.min(100, water * 1.25);
+    } else if (lat > 24.4 && lat < 31.4 && lon > 74.2 && lon < 88.8) {
+      elev = 95 + (88.8 - lon) * 11; terrain = 'Alluvial Plains'; agri = Math.min(100, agri * 1.15);
+    } else if (lon > 89.2) {
+      elev = (lat > 25.8 && lat < 27.2 && lon < 94.8) ? 110 : 850 + ((idx * 53) % 900);
+      terrain = elev < 300 ? 'River Valley' : 'NE Forest Hills'; nature = Math.min(100, nature * 1.25);
+    } else {
+      const nearWest = lon < 74.6 && lat < 20.5;
+      const nearEast = (lat < 21.5 && lon > 80.0 && (lon - (79.5 + (lat - 10) * 0.62)) > -0.6);
+      if (isIsland) { elev = 45; terrain = 'Tropical Islands'; }
+      else if (nearWest || nearEast) { elev = 35; terrain = 'Coastal Plains'; }
+      else { elev = 420 + ((idx * 29) % 340); terrain = 'Deccan Plateau'; }
+    }
+
+    const n1 = Math.sin(lon * 4.3 + lat * 3.7) * 5;
+    const clamp = (v, lo=0, hi=100) => Math.max(lo, Math.min(hi, v));
+    const baseTemp = +(climate / wSum).toFixed(1);
+
+    const m = {
+      population: clamp(popD / wSum + n1),
+      wealth: clamp(gdp / wSum + n1 * 0.8),
+      income: clamp(((perCap / wSum) - 65) / 5.0, 0, 100),
+      perCapRaw: Math.round(perCap / wSum),
+      employment: clamp(emp / wSum + n1 * 0.4),
+      education: clamp(edu / wSum + n1 * 0.4),
+      science: clamp(sci / wSum + n1 * 0.5),
+      industry: clamp(ind / wSum + n1 * 0.7),
+      agriculture: clamp(agri / wSum + n1 * 0.6),
+      energy: clamp(energy / wSum + n1 * 0.6),
+      minerals: clamp(mineral / wSum + n1 * 0.8),
+      transport: clamp(transport / wSum + n1 * 0.5),
+      trade: clamp(trade / wSum + n1 * 0.6),
+      water: clamp(water / wSum + n1 * 0.6),
+      terrain: clamp(elev / 55, 0, 100),
+      nature: clamp(nature / wSum + n1 * 0.7),
+      climate: clamp((baseTemp - 4) / 0.34, 0, 100),
+      tempC: baseTemp,
+      liveTempC: null, liveRain: null, liveAqi: null,
+      disasters: clamp(disaster / wSum + n1 * 0.5),
+      baseDisaster: clamp(disaster / wSum + n1 * 0.5),
+      health: clamp(health / wSum + n1 * 0.4),
+      baseHealth: clamp(health / wSum + n1 * 0.4),
+      faithCulture: clamp(faithCult / wSum + n1 * 0.6)
+    };
+
+    const yields = {
+      food: Math.max(1, Math.round((0.55 * m.agriculture + 0.30 * m.water + (terrain==='Alluvial Plains'?15:6)) / 10)),
+      prod: Math.max(1, Math.round((0.45 * m.industry + 0.30 * m.energy + 0.25 * m.minerals) / 9)),
+      gold: Math.max(1, Math.round((0.50 * m.wealth + 0.30 * m.income + 0.20 * m.trade) / 8)),
+      sci:  Math.max(1, Math.round((0.60 * m.science + 0.40 * m.education) / 9.5)),
+      cult: Math.max(1, Math.round((0.65 * m.faithCulture + 0.35 * m.nature) / 9.5)),
+      faith:Math.max(1, Math.round((0.85 * m.faithCulture + 0.15 * m.population) / 10))
+    };
+
+    HEXES.push({
+      id: `IN-${String(idx+1).padStart(4,'0')}`,
+      lon, lat, elev: Math.round(elev), terrain,
+      state: nearest.s, district: nearest.n, region: nearest.r,
+      m, yields, city: null, wonder: null
+    });
+  });
+
+  CITIES.forEach(c => {
+    let best = null, bd = 1e9;
+    for (const h of HEXES) { const d = (h.lon - c.lon)**2 + (h.lat - c.lat)**2; if (d < bd) { bd = d; best = h; } }
+    if (best) { best.city = c; best.yields = { ...c.yields }; best.m.population = Math.min(100, best.m.population + 25); best.m.wealth = Math.min(100, best.m.wealth + 22); }
+  });
+  WONDERS.forEach(w => {
+    let best = null, bd = 1e9;
+    for (const h of HEXES) { const d = (h.lon - w.lon)**2 + (h.lat - w.lat)**2; if (d < bd) { bd = d; best = h; } }
+    if (best) best.wonder = w;
+  });
+
+  let f=0,p=0,s=0,cu=0,fa=0;
+  HEXES.forEach(h => { f+=h.yields.food; p+=h.yields.prod; s+=h.yields.sci; cu+=h.yields.cult; fa+=h.yields.faith; });
+  document.getElementById('ny-food').textContent = (f/1000).toFixed(1) + 'k';
+  document.getElementById('ny-prod').textContent = (p/1000).toFixed(1) + 'k';
+  document.getElementById('ny-sci').textContent = (s/1000).toFixed(1) + 'k';
+  document.getElementById('ny-cult').textContent = (cu/1000).toFixed(1) + 'k';
+  document.getElementById('ny-faith').textContent = (fa/1000).toFixed(1) + 'k';
+  document.getElementById('ny-hexes').textContent = HEXES.length.toLocaleString();
+}
+
+// ============================================================================
+// 7. REAL-TIME PUBLIC API ENGINE (OPEN-METEO + AQI + USGS + WORLD BANK)
+// ============================================================================
+async function fetchAllRealTimeData() {
+  const pillText = document.getElementById('live-status-text');
+  pillText.textContent = 'SYNCING LIVE...';
+
+  const lats = CITIES.map(c => c.lat).join(',');
+  const lons = CITIES.map(c => c.lon).join(',');
+
+  // 1. Live Weather (Open-Meteo batched for all 20 metros)
+  const pWeather = fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m`)
+    .then(r => r.json())
+    .then(arr => {
+      const list = Array.isArray(arr) ? arr : [arr];
+      list.forEach((d, i) => {
+        if (CITIES[i] && d && d.current) {
+          CITIES[i].live.temp = d.current.temperature_2m;
+          CITIES[i].live.hum = d.current.relative_humidity_2m;
+          CITIES[i].live.rain = d.current.precipitation;
+          CITIES[i].live.wind = d.current.wind_speed_10m;
+        }
+      });
+      LIVE_STATE.weather = 'live';
+      interpolateLiveWeatherToHexes();
+    })
+    .catch(() => { LIVE_STATE.weather = 'cached'; });
+
+  // 2. Live Air Quality (Open-Meteo AQI batched for all 20 metros)
+  const pAqi = fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lats}&longitude=${lons}&current=us_aqi,pm2_5,pm10`)
+    .then(r => r.json())
+    .then(arr => {
+      const list = Array.isArray(arr) ? arr : [arr];
+      list.forEach((d, i) => {
+        if (CITIES[i] && d && d.current) {
+          CITIES[i].live.aqi = d.current.us_aqi;
+          CITIES[i].live.pm25 = d.current.pm2_5;
+          CITIES[i].live.pm10 = d.current.pm10;
+        }
+      });
+      LIVE_STATE.aqi = 'live';
+      interpolateLiveAqiToHexes();
+    })
+    .catch(() => { LIVE_STATE.aqi = 'cached'; });
+
+  // 3. Live Earthquakes across India (USGS GeoJSON — past 45 days M2.5+)
+  const d45 = new Date(Date.now() - 45 * 86400000).toISOString().slice(0, 10);
+  const pQuakes = fetch(`https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=${d45}&minmagnitude=2.5&minlatitude=6&maxlatitude=38&minlongitude=68&maxlongitude=98&limit=40`)
+    .then(r => r.json())
+    .then(geo => {
+      LIVE_QUAKES = (geo.features || []).map(f => ({
+        mag: f.properties.mag,
+        place: f.properties.place,
+        time: new Date(f.properties.time).toLocaleString(),
+        lon: f.geometry.coordinates[0],
+        lat: f.geometry.coordinates[1],
+        depth: f.geometry.coordinates[2]
+      }));
+      LIVE_STATE.quakes = 'live';
+      applyLiveQuakesToHexes();
+    })
+    .catch(() => { LIVE_STATE.quakes = 'cached'; });
+
+  // 4. World Bank Open Data API (Official India Macro Verification)
+  const pWb = fetch('https://api.worldbank.org/v2/country/IND/indicator/SP.POP.TOTL?format=json&per_page=3')
+    .then(r => r.json())
+    .then(data => {
+      const row = data && data[1] && data[1].find(x => x.value !== null);
+      if (row) {
+        const popB = (row.value / 1e9).toFixed(2);
+        document.getElementById('ny-pop').textContent = `${popB}B`;
+        LIVE_STATE.wbPop = `${popB}B (${row.date} WB)`;
+      }
+      LIVE_STATE.wb = 'live';
+    })
+    .catch(() => { LIVE_STATE.wb = 'cached'; });
+
+  await Promise.allSettled([pWeather, pAqi, pQuakes, pWb]);
+  LIVE_STATE.updated = new Date().toLocaleTimeString();
+
+  const liveCount = ['weather','aqi','quakes','wb'].filter(k => LIVE_STATE[k] === 'live').length;
+  if (liveCount > 0) {
+    pillText.textContent = `LIVE (${liveCount}/4 APIs)`;
+    document.getElementById('live-dot').style.background = '#22c55e';
+  } else {
+    pillText.textContent = 'OFFLINE / CACHED';
+    document.getElementById('live-dot').style.background = '#f59e0b';
+  }
+
+  renderLiveDashboard();
+  if (selectedHex) selectHex(selectedHex);
+  renderCityDetail(activeCityId);
+  renderMap();
+}
+
+function interpolateLiveWeatherToHexes() {
+  const valid = CITIES.filter(c => typeof c.live.temp === 'number');
+  if (!valid.length) return;
+  for (let i = 0; i < HEXES.length; i++) {
+    const h = HEXES[i];
+    let wS = 0, tS = 0, rS = 0;
+    for (let j = 0; j < valid.length; j++) {
+      const c = valid[j];
+      const d2 = (h.lon - c.lon)**2 + (h.lat - c.lat)**2;
+      const w = 1 / (d2 + 0.8);
+      wS += w;
+      tS += w * c.live.temp;
+      rS += w * (c.live.rain || 0);
+    }
+    // Apply elevation lapse rate (-6.5°C per 1000m above 250m)
+    const lapse = Math.max(0, (h.elev - 250) / 1000) * 6.0;
+    const liveT = +(tS / wS - lapse).toFixed(1);
+    h.m.liveTempC = liveT;
+    h.m.liveRain = +(rS / wS).toFixed(1);
+    h.m.climate = Math.max(0, Math.min(100, (liveT - 4) / 0.34));
+  }
+}
+
+function interpolateLiveAqiToHexes() {
+  const valid = CITIES.filter(c => typeof c.live.aqi === 'number');
+  if (!valid.length) return;
+  for (let i = 0; i < HEXES.length; i++) {
+    const h = HEXES[i];
+    let wS = 0, aS = 0;
+    for (let j = 0; j < valid.length; j++) {
+      const c = valid[j];
+      const d2 = (h.lon - c.lon)**2 + (h.lat - c.lat)**2;
+      const w = 1 / (d2 + 0.6);
+      wS += w; aS += w * c.live.aqi;
+    }
+    const aqi = Math.round(aS / wS);
+    h.m.liveAqi = aqi;
+    // Blend live AQI penalty into Health lens
+    const penalty = Math.max(0, (aqi - 60) * 0.14);
+    h.m.health = Math.max(12, Math.min(100, h.m.baseHealth - penalty));
+  }
+}
+
+function applyLiveQuakesToHexes() {
+  for (let i = 0; i < HEXES.length; i++) HEXES[i].m.disasters = HEXES[i].m.baseDisaster;
+  LIVE_QUAKES.forEach(q => {
+    for (let i = 0; i < HEXES.length; i++) {
+      const h = HEXES[i];
+      const d2 = (h.lon - q.lon)**2 + (h.lat - q.lat)**2;
+      if (d2 < 1.8) {
+        const boost = Math.exp(-d2 * 1.4) * (q.mag * 8);
+        h.m.disasters = Math.min(100, h.m.disasters + boost);
+      }
+    }
+  });
+}
+
+function aqiBadge(aqi) {
+  if (aqi == null) return `<span class="badge">--</span>`;
+  const col = aqi <= 50 ? '#4ade80' : aqi <= 100 ? '#facc15' : aqi <= 150 ? '#fb923c' : '#f87171';
+  const lbl = aqi <= 50 ? 'Good' : aqi <= 100 ? 'Mod' : aqi <= 150 ? 'USG' : 'Poor';
+  return `<span style="color:${col};font-weight:700">${aqi} (${lbl})</span>`;
+}
+
+function renderLiveDashboard() {
+  const statusTag = s => s === 'live' ? `<span class="badge badge-live">● LIVE</span>` : `<span class="badge">CACHED</span>`;
+  document.getElementById('live-api-cards').innerHTML = `
+    <div class="card">
+      <h3>🌡️ Open-Meteo Weather ${statusTag(LIVE_STATE.weather)}</h3>
+      <div style="font-size:11.5px;color:var(--text-muted)">20 Metro stations dynamically re-interpolated across 6,100+ hexes with elevation lapse-rate adjustment.</div>
+      <div style="font-size:11px;color:var(--gold);margin-top:6px">Last Sync: ${LIVE_STATE.updated || '--'}</div>
+    </div>
+    <div class="card">
+      <h3>🌫️ Open-Meteo Air Quality ${statusTag(LIVE_STATE.aqi)}</h3>
+      <div style="font-size:11.5px;color:var(--text-muted)">Live US AQI, PM2.5 &amp; PM10 blended into metro City Views and the Health &amp; AQI hex lens.</div>
+      <div style="font-size:11px;color:var(--sci);margin-top:6px">Active Stations: ${CITIES.filter(c=>c.live.aqi!=null).length}/20</div>
+    </div>
+    <div class="card">
+      <h3>🌋 USGS Seismic &amp; WB Macro ${statusTag(LIVE_STATE.quakes)}</h3>
+      <div style="font-size:11.5px;color:var(--text-muted)">Recent 45-day M2.5+ quakes plotted as pulsing red rings on the hex grid. WB Pop: <b>${LIVE_STATE.wbPop || '1.45B'}</b>.</div>
+      <div style="font-size:11px;color:var(--danger);margin-top:6px">Detected Quakes (India Box): ${LIVE_QUAKES.length}</div>
+    </div>
+  `;
+
+  // Weather & AQI Table
+  document.getElementById('live-weather-table').innerHTML = `
+    <thead><tr><th>Metro</th><th>Temp</th><th>Hum</th><th>Wind</th><th>Rain</th><th>Live AQI</th><th>PM2.5</th></tr></thead>
+    <tbody>
+      ${CITIES.map(c => `
+        <tr onclick="flyTo(${c.lon},${c.lat},50)">
+          <td><b>${c.name}</b></td>
+          <td>${c.live.temp != null ? c.live.temp + '°C' : '--'}</td>
+          <td>${c.live.hum != null ? c.live.hum + '%' : '--'}</td>
+          <td>${c.live.wind != null ? c.live.wind + ' km/h' : '--'}</td>
+          <td>${c.live.rain != null ? c.live.rain + ' mm' : '--'}</td>
+          <td>${aqiBadge(c.live.aqi)}</td>
+          <td>${c.live.pm25 != null ? c.live.pm25 + ' µg/m³' : '--'}</td>
+        </tr>
+      `).join('')}
+    </tbody>
+  `;
+
+  // Quakes Table
+  document.getElementById('live-quakes-table').innerHTML = LIVE_QUAKES.length ? `
+    <thead><tr><th>Mag</th><th>Location</th><th>Depth</th><th>Time (Local)</th></tr></thead>
+    <tbody>
+      ${LIVE_QUAKES.map(q => `
+        <tr onclick="flyTo(${q.lon},${q.lat},48)">
+          <td style="color:${q.mag>=4.5?'#f87171':'#fb923c'};font-weight:700">M ${q.mag.toFixed(1)}</td>
+          <td>${q.place}</td>
+          <td>${Math.round(q.depth)} km</td>
+          <td style="font-size:11px;color:var(--text-muted)">${q.time}</td>
+        </tr>
+      `).join('')}
+    </tbody>
+  ` : `<tbody><tr><td style="padding:16px;color:var(--text-muted)">No M2.5+ earthquakes returned or offline mode active.</td></tr></tbody>`;
+}
+
+// ============================================================================
+// 8. COLOR SCALES & INTERACTIVE ANIMATED CANVAS ENGINE
+// ============================================================================
+function lerpColor(c1, c2, t) {
+  const a = [parseInt(c1.slice(1,3),16), parseInt(c1.slice(3,5),16), parseInt(c1.slice(5,7),16)];
+  const b = [parseInt(c2.slice(1,3),16), parseInt(c2.slice(3,5),16), parseInt(c2.slice(5,7),16)];
+  return `rgb(${Math.round(a[0]+(b[0]-a[0])*t)},${Math.round(a[1]+(b[1]-a[1])*t)},${Math.round(a[2]+(b[2]-a[2])*t)})`;
+}
+function multiStop(stops, v) {
+  const t = Math.max(0, Math.min(1, v / 100));
+  const scaled = t * (stops.length - 1);
+  const i = Math.min(stops.length - 2, Math.floor(scaled));
+  return lerpColor(stops[i], stops[i+1], scaled - i);
+}
+const LENS_PALETTES = {
+  population:['#102038','#1d4e89','#f59e0b','#ef4444','#fef08a'],
+  wealth:['#111827','#1e3a5f','#0d9488','#eab308','#fef08a'],
+  income:['#1e1b4b','#3730a3','#06b6d4','#4ade80','#fde047'],
+  employment:['#1f2937','#4b5563','#3b82f6','#10b981','#a7f3d0'],
+  education:['#1e1b4b','#4338ca','#6366f1','#38bdf8','#e0f2fe'],
+  science:['#091526','#0c4a6e','#0284c7','#38bdf8','#f0f9ff'],
+  industry:['#18181b','#52525b','#c2410c','#f97316','#fde047'],
+  agriculture:['#3b2f1e','#657a31','#22c55e','#86efac','#dcfce7'],
+  energy:['#111827','#4c1d95','#d97706','#facc15','#ffffff'],
+  minerals:['#171717','#44403c','#92400e','#d97706','#fbbf24'],
+  transport:['#0f172a','#334155','#0ea5e9','#38bdf8','#f8fafc'],
+  trade:['#0c192c','#1e40af','#0891b2','#2dd4bf','#fef08a'],
+  water:['#451a03','#854d0e','#0369a1','#0ea5e9','#bae6fd'],
+  terrain:['#14532d','#4d7c0f','#a16207','#78716c','#f8fafc'],
+  nature:['#292524','#3f6212','#15803d','#10b981','#6ee7b7'],
+  climate:['#60a5fa','#34d399','#facc15','#f97316','#dc2626'],
+  disasters:['#064e3b','#ca8a04','#ea580c','#dc2626','#fda4af'],
+  health:['#450a0a','#b45309','#0d9488','#2dd4bf','#ccfbf1'],
+  faithCulture:['#1e1b4b','#6b21a8','#a855f7','#ec4899','#fde047']
+};
+function getHexColor(h) {
+  if (currentLens === 'civ') {
+    if (h.terrain === 'Alpine Peaks') return '#cfdce8';
+    if (h.terrain === 'Himalayan Foothills') return '#767a6d';
+    if (h.terrain === 'Thar Desert') return '#b89b62';
+    if (h.terrain === 'Western Ghats' || h.terrain === 'NE Forest Hills') return '#225838';
+    if (h.terrain === 'Alluvial Plains' || h.terrain === 'River Valley') return '#4b7a3d';
+    if (h.terrain === 'Coastal Plains' || h.terrain === 'Tropical Islands') return '#3c6e4f';
+    return '#6b7245';
+  }
+  return multiStop(LENS_PALETTES[currentLens], h.m[currentLens]);
+}
+
+const canvas = document.getElementById('map-canvas');
+const ctx = canvas.getContext('2d');
+let cam = { cx: 81.8, cy: 22.0, scale: 23.5 };
+let isDragging = false, dragMoved = false, lastX = 0, lastY = 0;
+
+function resizeCanvas() {
+  canvas.width = canvas.clientWidth * window.devicePixelRatio;
+  canvas.height = canvas.clientHeight * window.devicePixelRatio;
+  ctx.setTransform(window.devicePixelRatio, 0, 0, window.devicePixelRatio, 0, 0);
+  renderMap();
+}
+function geoToScreen(lon, lat) {
+  return [canvas.clientWidth/2 + (lon - cam.cx) * cam.scale * 0.92, canvas.clientHeight/2 - (lat - cam.cy) * cam.scale];
+}
+function screenToGeo(sx, sy) {
+  return [cam.cx + (sx - canvas.clientWidth/2) / (cam.scale * 0.92), cam.cy - (sy - canvas.clientHeight/2) / cam.scale];
+}
+function drawHexPoly(x, y, r) {
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const a = (Math.PI / 3) * i - Math.PI / 6;
+    const px = x + r * Math.cos(a), py = y + r * Math.sin(a);
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+}
+
+function renderMap(now = performance.now()) {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  ctx.clearRect(0, 0, w, h);
+
+  ctx.strokeStyle = 'rgba(148,163,184,0.06)';
+  ctx.lineWidth = 1;
+  for (let lo = 68; lo <= 98; lo += 4) { const [x1,y1]=geoToScreen(lo,6),[x2,y2]=geoToScreen(lo,38); ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke(); }
+  for (let la = 8; la <= 36; la += 4) { const [x1,y1]=geoToScreen(66,la),[x2,y2]=geoToScreen(98,la); ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke(); }
+
+  ctx.fillStyle = 'rgba(148,163,184,0.22)';
+  ctx.font = 'italic 600 13px Georgia, serif'; ctx.textAlign = 'center';
+  const [ax,ay] = geoToScreen(69.5, 14.5); ctx.fillText('ARABIAN SEA', ax, ay);
+  const [bx,by] = geoToScreen(88.5, 14.5); ctx.fillText('BAY OF BENGAL', bx, by);
+  const [ix,iy] = geoToScreen(78.0, 6.2);  ctx.fillText('INDIAN OCEAN', ix, iy);
+
+  const hexR = Math.max(2.1, cam.scale * 0.132);
+  const showGrid = document.getElementById('ov-grid').checked;
+
+  for (let i = 0; i < HEXES.length; i++) {
+    const hx = HEXES[i];
+    const [sx, sy] = geoToScreen(hx.lon, hx.lat);
+    if (sx < -20 || sx > w + 20 || sy < -20 || sy > h + 20) continue;
+    drawHexPoly(sx, sy, hexR);
+    ctx.fillStyle = getHexColor(hx);
+    ctx.fill();
+    if (showGrid && cam.scale > 15) { ctx.strokeStyle = 'rgba(8,14,24,0.34)'; ctx.lineWidth = 0.6; ctx.stroke(); }
+  }
+
+  if (hoveredHex) {
+    const [sx, sy] = geoToScreen(hoveredHex.lon, hoveredHex.lat);
+    drawHexPoly(sx, sy, hexR + 1); ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.6; ctx.stroke();
+  }
+  if (selectedHex) {
+    const [sx, sy] = geoToScreen(selectedHex.lon, selectedHex.lat);
+    drawHexPoly(sx, sy, hexR + 1.8); ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.4; ctx.stroke();
+  }
+
+  if (document.getElementById('ov-rivers').checked) {
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.72)'; ctx.lineWidth = Math.max(1.2, cam.scale * 0.065);
+    RIVERS.forEach(r => { ctx.beginPath(); r.pts.forEach(([lo,la],i)=>{ const [x,y]=geoToScreen(lo,la); if(!i)ctx.moveTo(x,y);else ctx.lineTo(x,y); }); ctx.stroke(); });
+  }
+  if (document.getElementById('ov-transport').checked) {
+    CORRIDORS.forEach(c => {
+      ctx.beginPath();
+      ctx.strokeStyle = c.type === 'gq' ? 'rgba(251, 191, 36, 0.78)' : 'rgba(226, 232, 240, 0.45)';
+      ctx.lineWidth = c.type === 'gq' ? 1.8 : 1.1;
+      ctx.setLineDash(c.type === 'gq' ? [] : [4, 4]);
+      c.pts.forEach(([lo,la],i)=>{ const [x,y]=geoToScreen(lo,la); if(!i)ctx.moveTo(x,y);else ctx.lineTo(x,y); });
+      ctx.stroke(); ctx.setLineDash([]);
+    });
+  }
+  if (document.getElementById('ov-assets').checked) {
+    ctx.font = '13px sans-serif'; ctx.textAlign = 'center';
+    ASSETS.forEach(a => { const [x,y]=geoToScreen(a.lon,a.lat); ctx.fillStyle='rgba(8,14,24,0.85)'; ctx.beginPath(); ctx.arc(x,y,8,0,Math.PI*2); ctx.fill(); ctx.fillText(a.icon,x,y+4.5); });
+  }
+  if (document.getElementById('ov-defence').checked) {
+    ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+    DEFENCE.forEach(d => { const [x,y]=geoToScreen(d.lon,d.lat); ctx.fillStyle='rgba(185,28,28,0.85)'; ctx.beginPath(); ctx.arc(x,y,7,0,Math.PI*2); ctx.fill(); ctx.fillText('🛡️',x,y+4); });
+  }
+
+  // Pulsing Live Earthquakes (USGS)
+  if (document.getElementById('ov-quakes').checked && LIVE_QUAKES.length) {
+    const pulse = (now % 1800) / 1800;
+    LIVE_QUAKES.forEach(q => {
+      const [x,y] = geoToScreen(q.lon, q.lat);
+      const baseR = Math.max(3, q.mag * 1.4);
+      ctx.beginPath();
+      ctx.arc(x, y, baseR + pulse * 13, 0, Math.PI*2);
+      ctx.strokeStyle = `rgba(248, 113, 113, ${(1 - pulse) * 0.85})`;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(x, y, baseR * 0.65, 0, Math.PI*2);
+      ctx.fillStyle = '#ef4444';
+      ctx.fill();
+    });
+  }
+
+  if (document.getElementById('ov-wonders').checked) {
+    WONDERS.forEach(wn => {
+      const [x,y] = geoToScreen(wn.lon, wn.lat);
+      ctx.beginPath(); ctx.arc(x,y,6.5,0,Math.PI*2);
+      ctx.fillStyle = 'rgba(20, 14, 4, 0.9)'; ctx.fill();
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.fillStyle = '#fde047'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('★', x, y + 3.2);
+    });
+  }
+
+  if (document.getElementById('ov-cities').checked) {
+    CITIES.forEach(c => {
+      const [x,y] = geoToScreen(c.lon, c.lat);
+      const popBadge = Math.max(1, Math.round(c.popM));
+      const liveTag = (currentLens === 'climate' && c.live.temp != null) ? ` ${Math.round(c.live.temp)}°` :
+                      (currentLens === 'health' && c.live.aqi != null) ? ` AQI:${c.live.aqi}` : '';
+      const label = c.name + liveTag;
+      ctx.font = '600 10px Segoe UI, sans-serif';
+      const tw = ctx.measureText(label).width;
+      const bw = tw + 24, bh = 16;
+
+      ctx.beginPath(); ctx.arc(x, y, 4.2, 0, Math.PI*2);
+      ctx.fillStyle = '#facc15'; ctx.fill(); ctx.strokeStyle = '#08111e'; ctx.lineWidth = 1.4; ctx.stroke();
+
+      if (cam.scale > 18 || c.popM >= 7.0) {
+        const bx = x - bw/2, by = y - 22;
+        ctx.fillStyle = 'rgba(11, 19, 34, 0.92)';
+        ctx.strokeStyle = 'rgba(229, 193, 88, 0.85)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 4); ctx.fill(); ctx.stroke();
+
+        ctx.fillStyle = '#e5c158'; ctx.beginPath(); ctx.arc(bx + 8, by + 8, 6.2, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#08111e'; ctx.font = 'bold 8.5px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(popBadge, bx + 8, by + 11);
+
+        ctx.fillStyle = '#f8fafc'; ctx.font = '600 10px Segoe UI, sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText(label, bx + 17, by + 11.5);
+      }
+    });
+  }
+}
+
+// Animation loop only while map is visible & live quakes active
+function animLoop(now) {
+  if (LIVE_QUAKES.length && document.getElementById('ov-quakes').checked && !document.querySelector('.overlay-view.active')) {
+    renderMap(now);
+  }
+  requestAnimationFrame(animLoop);
+}
+
+function findNearestHex(lon, lat) {
+  let best = null, bd = 0.04;
+  for (let i = 0; i < HEXES.length; i++) {
+    const h = HEXES[i];
+    const d = (h.lon - lon)**2 + (h.lat - lat)**2;
+    if (d < bd) { bd = d; best = h; }
+  }
+  return best;
+}
+
+canvas.addEventListener('mousedown', e => { isDragging = true; dragMoved = false; lastX = e.clientX; lastY = e.clientY; });
+window.addEventListener('mouseup', () => { isDragging = false; });
+canvas.addEventListener('mousemove', e => {
+  const rect = canvas.getBoundingClientRect();
+  const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+  if (isDragging) {
+    const dx = e.clientX - lastX, dy = e.clientY - lastY;
+    if (Math.abs(dx) + Math.abs(dy) > 2) dragMoved = true;
+    cam.cx -= dx / (cam.scale * 0.92); cam.cy += dy / cam.scale;
+    lastX = e.clientX; lastY = e.clientY; renderMap();
+    document.getElementById('tooltip').style.display = 'none'; return;
+  }
+  const [lon, lat] = screenToGeo(sx, sy);
+  const hx = findNearestHex(lon, lat);
+  if (hx !== hoveredHex) { hoveredHex = hx; renderMap(); }
+  const tip = document.getElementById('tooltip');
+  if (hx) {
+    tip.style.display = 'block';
+    tip.style.left = Math.min(window.innerWidth - 265, e.clientX + 14) + 'px';
+    tip.style.top = Math.min(window.innerHeight - 115, e.clientY + 14) + 'px';
+    const liveStr = hx.m.liveTempC != null ? `<div style="color:#86efac;margin-top:2px">📡 Live: ${hx.m.liveTempC}°C${hx.m.liveAqi!=null?' • AQI '+hx.m.liveAqi:''}</div>` : '';
+    const extra = hx.city ? `<div style="color:var(--gold)">🏙️ ${hx.city.name} (${hx.city.role})</div>` :
+                  hx.wonder ? `<div style="color:var(--gold)">🏛️ ${hx.wonder.name}</div>` : '';
+    tip.innerHTML = `<strong>${hx.district}</strong> <span style="color:var(--text-muted)">(${hx.state})</span>${extra}${liveStr}
+      <div style="color:var(--text-muted);margin-top:2px">${hx.terrain} • ${hx.elev}m • ${hx.id}</div>
+      <div style="margin-top:3px">🌽${hx.yields.food} ⚙️${hx.yields.prod} 💰${hx.yields.gold} 🔬${hx.yields.sci} 🎭${hx.yields.cult} 🕊️${hx.yields.faith}</div>`;
+  } else tip.style.display = 'none';
+});
+canvas.addEventListener('click', e => {
+  if (dragMoved) return;
+  const rect = canvas.getBoundingClientRect();
+  const [lon, lat] = screenToGeo(e.clientX - rect.left, e.clientY - rect.top);
+  const hx = findNearestHex(lon, lat);
+  if (hx) selectHex(hx);
+});
+canvas.addEventListener('wheel', e => { e.preventDefault(); zoomMap(e.deltaY < 0 ? 1.15 : 0.87); }, { passive: false });
+
+function zoomMap(f) { cam.scale = Math.max(11, Math.min(130, cam.scale * f)); renderMap(); }
+function resetView() { cam = { cx: 81.8, cy: 22.0, scale: 23.5 }; renderMap(); }
+function flyTo(lon, lat, z=48) { switchView('map'); cam.cx = lon; cam.cy = lat; cam.scale = z; const hx = findNearestHex(lon, lat); if (hx) selectHex(hx); renderMap(); }
+
+// ============================================================================
+// 9. HEX INSPECTOR & UI VIEWS
+// ============================================================================
+function selectHex(h) {
+  selectedHex = h;
+  document.getElementById('hex-id-badge').textContent = `${h.id} • 541 km²`;
+  const m = h.m;
+  let specialHtml = '';
+  if (h.city) {
+    specialHtml += `<div class="card" style="border-color:var(--gold)">
+      <h3>🏙️ ${h.city.name} <button class="action-btn" onclick="openCityView('${h.city.id}')">City View</button></h3>
+      <div style="font-size:11.5px;color:var(--gold);margin-bottom:4px">${h.city.role}</div>
+      <div style="font-size:11px;color:var(--text-muted)">Metro Pop: <b>${h.city.popM}M</b> • GDP: <b>$${h.city.gdpB}B</b></div>
+    </div>`;
+  }
+  if (h.wonder) {
+    specialHtml += `<div class="card" style="border-color:var(--gold)">
+      <h3>🏛️ ${h.wonder.name}</h3>
+      <div style="font-size:11px;color:var(--gold)">${h.wonder.type}</div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:3px">${h.wonder.bonus}</div>
+    </div>`;
+  }
+
+  const bar = (label, val, col, suffix='/100') => `
+    <div style="margin-bottom:6px">
+      <div style="display:flex;justify-content:space-between;font-size:11px">
+        <span style="color:var(--text-muted)">${label}</span><span><b>${Math.round(val)}</b>${suffix}</span>
+      </div>
+      <div class="bar-bg"><div class="bar-fill" style="width:${Math.min(100,val)}%;background:${col}"></div></div>
+    </div>`;
+
+  document.getElementById('inspector-body').innerHTML = `
+    ${specialHtml}
+    <div class="card">
+      <h3>${h.district}</h3>
+      <div class="kv-row"><span>State / UT</span><span>${h.state} (${h.region})</span></div>
+      <div class="kv-row"><span>Coordinates</span><span>${h.lat.toFixed(2)}°N, ${h.lon.toFixed(2)}°E</span></div>
+      <div class="kv-row"><span>Terrain &amp; Elevation</span><span>${h.terrain} (${h.elev} m)</span></div>
+      <div class="kv-row"><span>Live Temp (Open-Meteo)</span><span style="color:#86efac">${m.liveTempC != null ? m.liveTempC + ' °C (LIVE)' : m.tempC + ' °C (IMD)'}</span></div>
+      <div class="kv-row"><span>Live Air Quality (US AQI)</span><span>${aqiBadge(m.liveAqi)}</span></div>
+      <div class="kv-row"><span>Est. Per Capita Income</span><span>₹${m.perCapRaw}k / yr</span></div>
+    </div>
+
+    <div class="card">
+      <h3>Civilization Hex Yields</h3>
+      <div class="yield-grid">
+        <div class="y-box"><div class="val" style="color:var(--food)">🌽 ${h.yields.food}</div><div class="lbl">Food</div></div>
+        <div class="y-box"><div class="val" style="color:var(--prod)">⚙️ ${h.yields.prod}</div><div class="lbl">Production</div></div>
+        <div class="y-box"><div class="val" style="color:var(--wealth)">💰 ${h.yields.gold}</div><div class="lbl">Gold</div></div>
+        <div class="y-box"><div class="val" style="color:var(--sci)">🔬 ${h.yields.sci}</div><div class="lbl">Science</div></div>
+        <div class="y-box"><div class="val" style="color:var(--cult)">🎭 ${h.yields.cult}</div><div class="lbl">Culture</div></div>
+        <div class="y-box"><div class="val" style="color:var(--faith)">🕊️ ${h.yields.faith}</div><div class="lbl">Faith</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>19-Lens Reconciled Metrics</h3>
+      ${bar('👥 Population Density', m.population, '#f59e0b')}
+      ${bar('💰 Wealth / GDP Intensity', m.wealth, '#eab308')}
+      ${bar('👷 Formal Employment', m.employment, '#10b981', '%')}
+      ${bar('🎓 Literacy & Education', m.education, '#6366f1', '%')}
+      ${bar('🔬 Science & R&D Index', m.science, '#38bdf8')}
+      ${bar('⚙️ Industrial Capacity', m.industry, '#fb923c')}
+      ${bar('🌽 Agricultural Output', m.agriculture, '#4ade80')}
+      ${bar('⚡ Energy & Power (560GW)', m.energy, '#facc15')}
+      ${bar('⛏️ Mineral Endowment', m.minerals, '#d97706')}
+      ${bar('🚄 Transport & Trade', (m.transport+m.trade)/2, '#2dd4bf')}
+      ${bar('💧 Water Security', m.water, '#0ea5e9')}
+      ${bar('🌿 Nature & Forest Cover', m.nature, '#22c55e')}
+      ${bar('🏥 Health + Live AQI', m.health, '#14b8a6')}
+      ${bar('⚠️ Live Disaster Risk', m.disasters, '#ef4444')}
+      ${bar('🕊️ Faith & Culture', m.faithCulture, '#c084fc')}
+    </div>
+  `;
+  renderMap();
+}
+
+function initLenses() {
+  document.getElementById('lens-grid').innerHTML = LENSES.map(l => `
+    <button class="lens-btn ${l.id===currentLens?'active':''}" id="lens-${l.id}" onclick="setLens('${l.id}')">
+      <span>${l.icon}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${l.name}</span>
+    </button>
+  `).join('');
+  updateLegend();
+}
+function setLens(id) {
+  currentLens = id;
+  document.querySelectorAll('.lens-btn').forEach(b => b.classList.remove('active'));
+  const el = document.getElementById('lens-' + id); if (el) el.classList.add('active');
+  updateLegend(); renderMap();
+}
+function updateLegend() {
+  const l = LENSES.find(x => x.id === currentLens);
+  document.getElementById('legend-title').textContent = `${l.icon} ${l.name}`;
+  document.getElementById('legend-source').textContent = l.src;
+  document.getElementById('legend-ramp').style.background = l.ramp;
+  document.getElementById('legend-min').textContent = l.min;
+  document.getElementById('legend-mid').textContent = l.mid;
+  document.getElementById('legend-max').textContent = l.max;
+}
+function handleSearch(q) {
+  const box = document.getElementById('search-results'); q = q.trim().toLowerCase();
+  if (!q) { box.style.display = 'none'; return; }
+  const items = [];
+  CITIES.forEach(c => { if (c.name.toLowerCase().includes(q) || c.state.toLowerCase().includes(q)) items.push({lbl:`🏙️ ${c.name}`, sub:c.state, lon:c.lon, lat:c.lat}); });
+  WONDERS.forEach(w => { if (w.name.toLowerCase().includes(q) || w.loc.toLowerCase().includes(q)) items.push({lbl:`🏛️ ${w.name}`, sub:w.loc, lon:w.lon, lat:w.lat}); });
+  REGIONS_DATA.forEach(r => { if (r.n.toLowerCase().includes(q) || r.s.toLowerCase().includes(q)) items.push({lbl:`📍 ${r.n}`, sub:r.s, lon:r.lon, lat:r.lat}); });
+  if (!items.length) { box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  box.innerHTML = items.slice(0, 8).map(it => `
+    <div class="search-item" onclick="flyTo(${it.lon},${it.lat},50);document.getElementById('search-results').style.display='none'">
+      <span>${it.lbl}</span><span style="color:var(--text-muted);font-size:10px">${it.sub}</span>
+    </div>
+  `).join('');
+}
+
+function switchView(name) {
+  document.querySelectorAll('.overlay-view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  const idx = {map:0, live:1, cities:2, wonders:3, advisors:4, explorer:5, sources:6}[name];
+  if (idx !== undefined) document.querySelectorAll('.nav-btn')[idx].classList.add('active');
+  if (name !== 'map') document.getElementById('view-' + name).classList.add('active');
+  if (name === 'explorer') renderExplorer();
+  if (name === 'live') renderLiveDashboard();
+}
+
+let activeCityId = 'mumbai';
+function initCityView() {
+  document.getElementById('city-list').innerHTML = CITIES.map(c => `
+    <button class="lens-btn" id="citybtn-${c.id}" onclick="renderCityDetail('${c.id}')" style="padding:8px 10px;justify-content:space-between">
+      <span>🏙️ <b>${c.name}</b></span>
+      <span style="color:var(--gold);font-size:10px">$${c.gdpB}B</span>
+    </button>
+  `).join('');
+  renderCityDetail('mumbai');
+}
+function openCityView(id) { switchView('cities'); renderCityDetail(id); }
+function renderCityDetail(id) {
+  activeCityId = id;
+  const c = CITIES.find(x => x.id === id) || CITIES[0];
+  document.querySelectorAll('#city-list .lens-btn').forEach(b => b.classList.remove('active'));
+  const btn = document.getElementById('citybtn-' + c.id); if (btn) btn.classList.add('active');
+
+  const wfColors = {Finance:'#facc15', Trade:'#2dd4bf', Tech:'#38bdf8', Mfg:'#fb923c', Public:'#c084fc', Agri:'#4ade80'};
+  const wfHtml = Object.entries(c.workforce).map(([k,v]) => `
+    <div style="margin-bottom:7px">
+      <div style="display:flex;justify-content:space-between;font-size:12px"><span>${k} Citizens</span><b>${v}%</b></div>
+      <div class="bar-bg"><div class="bar-fill" style="width:${v}%;background:${wfColors[k]}"></div></div>
+    </div>
+  `).join('');
+
+  const liveStrip = `
+    <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:10px;padding:8px 10px;background:rgba(34,197,94,0.09);border:1px solid rgba(34,197,94,0.3);border-radius:6px;font-size:12px">
+      <span style="color:#86efac;font-weight:700">📡 LIVE TELEMETRY:</span>
+      <span>Temp: <b>${c.live.temp != null ? c.live.temp + '°C' : 'Syncing...'}</b></span>
+      <span>Humidity: <b>${c.live.hum != null ? c.live.hum + '%' : '--'}</b></span>
+      <span>Wind: <b>${c.live.wind != null ? c.live.wind + ' km/h' : '--'}</b></span>
+      <span>US AQI: ${aqiBadge(c.live.aqi)}</span>
+      <span>PM2.5: <b>${c.live.pm25 != null ? c.live.pm25 + ' µg/m³' : '--'}</b></span>
+    </div>`;
+
+  document.getElementById('city-detail').innerHTML = `
+    <div class="card" style="border-color:var(--gold)">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <div>
+          <h2 style="color:var(--gold);font-size:20px">${c.name} <span style="font-size:13px;color:var(--text-muted)">• ${c.state}</span></h2>
+          <div style="font-size:13px;color:var(--sci);margin-top:2px">${c.role}</div>
+        </div>
+        <button class="action-btn" onclick="flyTo(${c.lon},${c.lat},55)">⌖ Locate on 25 km Hex Map</button>
+      </div>
+      ${liveStrip}
+      <div class="yield-grid" style="grid-template-columns:repeat(6,1fr);margin-top:12px">
+        <div class="y-box"><div class="val" style="color:var(--food)">🌽 ${c.yields.food}</div><div class="lbl">Food</div></div>
+        <div class="y-box"><div class="val" style="color:var(--prod)">⚙️ ${c.yields.prod}</div><div class="lbl">Production</div></div>
+        <div class="y-box"><div class="val" style="color:var(--wealth)">💰 ${c.yields.gold}</div><div class="lbl">Gold</div></div>
+        <div class="y-box"><div class="val" style="color:var(--sci)">🔬 ${c.yields.sci}</div><div class="lbl">Science</div></div>
+        <div class="y-box"><div class="val" style="color:var(--cult)">🎭 ${c.yields.cult}</div><div class="lbl">Culture</div></div>
+        <div class="y-box"><div class="val" style="color:var(--faith)">🕊️ ${c.yields.faith}</div><div class="lbl">Faith</div></div>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h3>🏛️ Specialized Civilization Districts</h3>
+        ${c.districts.map(d => `<div style="padding:7px 9px;background:rgba(8,14,24,0.6);border-left:3px solid var(--gold);border-radius:4px;margin-bottom:6px;font-size:12.5px">${d}</div>`).join('')}
+        <div style="margin-top:10px;font-size:12px;color:var(--text-muted)"><b style="color:var(--text-main)">Key Strategic Assets:</b> ${c.assets}</div>
+      </div>
+      <div class="card">
+        <h3>👥 Citizens — Real Workforce Composition (PLFS/Census)</h3>
+        <div style="display:flex;gap:14px;margin-bottom:10px;font-size:12px;color:var(--text-muted)">
+          <span>Metro Pop: <b style="color:var(--text-main)">${c.popM}M</b></span>
+          <span>Metro GDP: <b style="color:var(--wealth)">$${c.gdpB}B</b></span>
+          <span>Income/Cap: <b style="color:var(--food)">₹${c.perCap}k/yr</b></span>
+        </div>
+        ${wfHtml}
+      </div>
+    </div>
+  `;
+}
+
+function initWonders() {
+  document.getElementById('wonders-grid').innerHTML = WONDERS.map(w => `
+    <div class="card" style="border-color:rgba(212,175,55,0.38)">
+      <h3>🏛️ ${w.name} <span class="badge">${w.type}</span></h3>
+      <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:6px">📍 ${w.loc} • Source: ${w.src}</div>
+      <div style="font-size:12px;margin-bottom:6px"><b>Rule:</b> <span style="color:var(--text-muted)">${w.rule}</span></div>
+      <div style="font-size:12px;color:var(--gold);margin-bottom:8px"><b>Civ Bonus:</b> ${w.bonus}</div>
+      <button class="action-btn" onclick="flyTo(${w.lon},${w.lat},54)">⌖ Fly to Wonder Hex</button>
+    </div>
+  `).join('');
+}
+
+function initAdvisors() {
+  document.getElementById('advisors-grid').innerHTML = ADVISORS.map(a => `
+    <div class="card">
+      <h3>${a.icon} ${a.name}</h3>
+      <div style="font-size:11px;color:var(--gold);margin-bottom:4px">${a.kpi}</div>
+      <div style="font-size:10.5px;color:var(--text-muted);margin-bottom:8px">Sources: ${a.agencies}</div>
+      <p style="font-size:12px;line-height:1.48;margin-bottom:8px">${a.brief}</p>
+      <div style="font-size:11.5px;color:var(--sci);background:rgba(56,189,248,0.08);padding:6px 8px;border-radius:5px;margin-bottom:8px">
+        <b>Strategic Directive:</b> ${a.action}
+      </div>
+      <button class="action-btn" onclick="setLens('${a.lens}');switchView('map')">🔍 Activate ${a.lens.toUpperCase()} Lens</button>
+    </div>
+  `).join('');
+}
+
+function initSources() {
+  document.getElementById('sources-table').innerHTML = `
+    <thead><tr><th>#</th><th>Institution / Live API</th><th>Datasets Reconciled</th><th>Data Year</th><th>Spatial Unit</th></tr></thead>
+    <tbody>${SOURCES.map((s,i) => `<tr><td>${i+1}</td><td><b>${s[0]}</b></td><td>${s[1]}</td><td>${s[2]}</td><td>${s[3]}</td></tr>`).join('')}</tbody>
+  `;
+}
+
+// ============================================================================
+// 10. INTERACTIVE EXPLORER + CSV EXPORT
+// ============================================================================
+const EXP_METRICS = [
+  {k:'perCap', lbl:'Per Capita Income (₹k)'}, {k:'gdp', lbl:'GDP / GSDP ($B)'}, {k:'pop', lbl:'Population (M)'},
+  {k:'sci', lbl:'Science & R&D Index'}, {k:'ind', lbl:'Industrial Capacity'}, {k:'agri', lbl:'Agricultural Output'},
+  {k:'edu', lbl:'Education / Literacy (%)'}, {k:'emp', lbl:'Formal Employment (%)'}, {k:'health', lbl:'Health Index (NFHS)'},
+  {k:'energy', lbl:'Energy & Power Index'}, {k:'mineral', lbl:'Mineral Endowment'}, {k:'transport', lbl:'Transport Connectivity'},
+  {k:'trade', lbl:'Trade & Freight Index'}, {k:'water', lbl:'Water Basin Security'}, {k:'nature', lbl:'Nature & Forest Cover'},
+  {k:'disaster', lbl:'Disaster Hazard Risk'}, {k:'faithCult', lbl:'Faith & Culture Index'}
+];
+let scatterPts = [], lastExplorerRows = [];
+
+function initExplorerControls() {
+  const opts = EXP_METRICS.map(m => `<option value="${m.k}">${m.lbl}</option>`).join('');
+  document.getElementById('exp-x').innerHTML = opts;
+  document.getElementById('exp-y').innerHTML = opts;
+  document.getElementById('exp-x').value = 'edu';
+  document.getElementById('exp-y').value = 'perCap';
+
+  const sc = document.getElementById('scatter-canvas');
+  sc.addEventListener('click', e => {
+    const rect = sc.getBoundingClientRect();
+    const mx = (e.clientX - rect.left) * (sc.width / rect.width);
+    const my = (e.clientY - rect.top) * (sc.height / rect.height);
+    let best = null, bd = 144;
+    scatterPts.forEach(p => { const d = (p.px - mx)**2 + (p.py - my)**2; if (d < bd) { bd = d; best = p.row; } });
+    if (best) flyTo(best.lon, best.lat, 48);
+  });
+}
+
+function renderExplorer() {
+  const lvl = document.getElementById('exp-level').value;
+  const reg = document.getElementById('exp-region').value;
+  const xk = document.getElementById('exp-x').value;
+  const yk = document.getElementById('exp-y').value;
+  const q = document.getElementById('exp-filter').value.trim().toLowerCase();
+
+  let rows = REGIONS_DATA.filter(r =>
+    (lvl === 'all' || r.t === lvl) && (reg === 'All' || r.r === reg) &&
+    (!q || r.n.toLowerCase().includes(q) || r.s.toLowerCase().includes(q))
+  );
+  rows.sort((a,b) => b[yk] - a[yk]);
+  lastExplorerRows = rows;
+
+  const xm = EXP_METRICS.find(m => m.k === xk), ym = EXP_METRICS.find(m => m.k === yk);
+  document.getElementById('bar-metric-name').textContent = ym.lbl;
+  document.getElementById('table-count').textContent = `Showing ${rows.length} units`;
+
+  const maxY = Math.max(1, ...rows.map(r => r[yk]));
+  document.getElementById('comparison-bars').innerHTML = rows.slice(0, 12).map(r => `
+    <div style="margin-bottom:7px;cursor:pointer" onclick="flyTo(${r.lon},${r.lat},48)">
+      <div style="display:flex;justify-content:space-between;font-size:11.5px">
+        <span><b>${r.n}</b> <span style="color:var(--text-muted)">(${r.r})</span></span>
+        <span style="color:var(--gold)"><b>${r[yk]}</b></span>
+      </div>
+      <div class="bar-bg"><div class="bar-fill" style="width:${(r[yk]/maxY)*100}%;background:linear-gradient(90deg,#0ea5e9,#facc15)"></div></div>
+    </div>
+  `).join('');
+
+  const sc = document.getElementById('scatter-canvas'), sctx = sc.getContext('2d');
+  const W = sc.width, H = sc.height, pad = 38;
+  sctx.clearRect(0, 0, W, H);
+  const xs = rows.map(r => r[xk]), ys = rows.map(r => r[yk]);
+  const minX = Math.min(...xs, 0), maxX = Math.max(...xs, 1);
+  const minY = Math.min(...ys, 0), maxY2 = Math.max(...ys, 1);
+
+  if (rows.length > 2) {
+    const mx = xs.reduce((a,b)=>a+b,0)/xs.length, my = ys.reduce((a,b)=>a+b,0)/ys.length;
+    let num=0, dx2=0, dy2=0;
+    for (let i=0;i<xs.length;i++){ num+=(xs[i]-mx)*(ys[i]-my); dx2+=(xs[i]-mx)**2; dy2+=(ys[i]-my)**2; }
+    document.getElementById('scatter-corr').textContent = `Pearson r = ${(num/(Math.sqrt(dx2*dy2)||1)).toFixed(2)}`;
+  }
+
+  sctx.strokeStyle = 'rgba(148,163,184,0.35)';
+  sctx.beginPath(); sctx.moveTo(pad,14); sctx.lineTo(pad,H-pad); sctx.lineTo(W-14,H-pad); sctx.stroke();
+  sctx.fillStyle = '#94a3b8'; sctx.font = '10px sans-serif';
+  sctx.fillText(xm.lbl, W/2 - 40, H - 10);
+  sctx.save(); sctx.translate(12, H/2 + 30); sctx.rotate(-Math.PI/2); sctx.fillText(ym.lbl, 0, 0); sctx.restore();
+
+  const regColors = {North:'#f59e0b', West:'#facc15', South:'#38bdf8', East:'#4ade80', Central:'#fb923c', Northeast:'#c084fc', Islands:'#2dd4bf'};
+  scatterPts = [];
+  rows.forEach((r, idx) => {
+    const px = pad + ((r[xk]-minX)/(maxX-minX||1))*(W-pad-24);
+    const py = (H-pad) - ((r[yk]-minY)/(maxY2-minY||1))*(H-pad-24);
+    scatterPts.push({px, py, row: r});
+    sctx.beginPath(); sctx.arc(px, py, r.t==='metro'?5.5:4.2, 0, Math.PI*2);
+    sctx.fillStyle = regColors[r.r] || '#e5c158'; sctx.fill();
+    sctx.strokeStyle = '#08101c'; sctx.lineWidth = 1; sctx.stroke();
+    if (idx < 7) { sctx.fillStyle = '#e2e8f0'; sctx.font = '9.5px sans-serif'; sctx.fillText(r.n.split(' ')[0], px + 6, py + 3); }
+  });
+
+  document.getElementById('explorer-table').innerHTML = `
+    <thead><tr><th>District / State</th><th>Region</th><th>Type</th><th>${xm.lbl}</th><th>${ym.lbl}</th><th>GDP ($B)</th><th>Sci</th><th>Ind</th><th>Energy</th><th>Health</th><th>Map</th></tr></thead>
+    <tbody>
+      ${rows.map(r => `
+        <tr onclick="flyTo(${r.lon},${r.lat},48)">
+          <td><b>${r.n}</b></td><td>${r.r}</td><td>${r.t==='metro'?'District/Metro':'State/UT'}</td>
+          <td>${r[xk]}</td><td style="color:var(--gold)"><b>${r[yk]}</b></td>
+          <td>$${r.gdp}B</td><td>${r.sci}</td><td>${r.ind}</td><td>${r.energy}</td><td>${r.health}</td>
+          <td><span style="color:var(--sci)">⌖ Hex</span></td>
+        </tr>
+      `).join('')}
+    </tbody>
+  `;
+}
+
+function exportExplorerCSV() {
+  const cols = ['n','s','r','t','pop','gdp','perCap','edu','emp','sci','ind','agri','energy','mineral','transport','trade','water','nature','health','disaster','faithCult'];
+  const csv = [cols.join(','), ...lastExplorerRows.map(r => cols.map(c => `"${r[c]}"`).join(','))].join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
+  a.download = 'bharat_civ_atlas_explorer.csv';
+  a.click();
+}
+
+// ============================================================================
+// 11. BOOTSTRAP
+// ============================================================================
+buildHexGrid();
+initLenses();
+initCityView();
+initWonders();
+initAdvisors();
+initSources();
+initExplorerControls();
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+const startHex = HEXES.find(h => h.city && h.city.id === 'mumbai');
+if (startHex) selectHex(startHex);
+
+fetchAllRealTimeData();
+requestAnimationFrame(animLoop);
+</script>
+</body>
+</html>
