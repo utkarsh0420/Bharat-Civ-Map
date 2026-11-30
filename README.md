@@ -1,4 +1,4 @@
-Built the India version 🇮🇳 of this, using Gemini 4 Neon.
+Built the **India version** **Bharat Civ Map** of this, using **Gemini 4 Neon**.
 
 A Civilization-style map of India on a 25 km hex grid, powered by 35+ real data sources (Census, MoSPI, RBI, NITI Aayog, PLFS, ISRO, IMD, CWC, GSI, Railways & more).
 
